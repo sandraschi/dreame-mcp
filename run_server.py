@@ -1,4 +1,4 @@
-"""PyInstaller entry point — dual transport.
+"""PyInstaller entry point - dual transport.
 
 MCP_PORT / PORT / DREAME_MCP_PORT set  -> HTTP (uvicorn on 127.0.0.1:{port})
 otherwise                               -> stdio (Claude Desktop etc.)
@@ -23,8 +23,7 @@ if port:
     config = uvicorn.Config(app, host=host, port=int(port), log_level="info")
     uvicorn.Server(config).run()
 else:
-    from fastmcp.cli import run_stdio
-
+    # fastmcp.cli.run_stdio does not exist (FastMCP 3.x); the server object runs stdio itself.
     from dreame_mcp.server import mcp
 
-    run_stdio(mcp)
+    mcp.run(transport="stdio")
