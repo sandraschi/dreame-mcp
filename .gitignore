@@ -51,3 +51,7 @@ D:/Dev/repos/temp/dreame_*
 # Tasshack ref clone — NOT committed, must exist locally
 # tasshack_dreame_vacuum_ref/ is a sibling repo, not part of this one
 _dashboard/
+
+# editor and agent backup files
+*.bak-*
+*.bak_*
