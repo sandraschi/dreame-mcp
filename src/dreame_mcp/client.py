@@ -84,7 +84,7 @@ def _stub_miio():
         if key.startswith("miio"):
             del sys.modules[key]
 
-    logger.warning("python-miio not found or broken â€” using stubs (local control will fail)")
+    logger.warning("python-miio not found or broken - using stubs (local control will fail)")
     miio_mod = _types.ModuleType("miio")
     proto_mod = _types.ModuleType("miio.miioprotocol")
 
@@ -252,7 +252,7 @@ _PROP_BATTERY = {"did": None, "siid": 3, "piid": 1}  # battery %
 _PROP_CHARGING = {"did": None, "siid": 3, "piid": 2}  # charging status
 _PROP_STATUS = {"did": None, "siid": 4, "piid": 1}  # detailed status
 _PROP_TIME = {"did": None, "siid": 4, "piid": 2}  # cleaning time s
-_PROP_AREA = {"did": None, "siid": 4, "piid": 3}  # cleaned area cmÂ²
+_PROP_AREA = {"did": None, "siid": 4, "piid": 3}  # cleaned area cm²
 _PROP_FANSPEED = {"did": None, "siid": 4, "piid": 4}  # suction level
 
 # ref: custom_components/dreame_vacuum/dreame/types.py  DreameVacuumState
@@ -765,7 +765,7 @@ class DreameHomeClient:
             return None
 
     # ------------------------------------------------------------------
-    # Map â€” the critical path that was hanging
+    # Map - the critical path that was hanging
     # ------------------------------------------------------------------
 
     def _resolve_live_map_object_name(self) -> str | None:
@@ -1120,7 +1120,7 @@ def client_from_env() -> DreameHomeClient | None:
     # 2. Cloud: Must have User + Password
 
     if not (user and pwd) and not ip:
-        logger.warning("No credentials (cloud or local) set â€” running in stub mode")
+        logger.warning("No credentials (cloud or local) set - running in stub mode")
         return None
 
     ref_raw = os.environ.get("DREAME_REF_PATH", "").strip()
