@@ -24,7 +24,7 @@ With the backend running (default **10894**):
 | Endpoint | Purpose |
 |----------|---------|
 | `GET /api/v1/health` | `connected`, `did`, sanity check before map |
-| `GET /api/v1/map` | Same payload as `dreame(operation='map')` — JSON |
+| `GET /api/v1/map` | Same payload as `dreame_tool(operation='map')` - JSON |
 
 ### Response pattern (important for consumers)
 
@@ -37,21 +37,23 @@ FastAPI returns one `application/json` body. Map payloads are **embedded as base
 - **`raw_bytes`** — Integer: length of the decoded raw file (same as `len(base64.b64decode(raw_b64))` when valid).
 - **`render_error`** — Optional string if decode/render failed; **`raw_b64` is still present** so pipelines can fall back to raw-only.
 
-**Errors:** HTTP **502** with body `{"detail":"<message>"}` when `success` would be false (e.g. not connected, no map file from cloud). This is **not** the same shape as the success object — clients should check HTTP status first, then parse `detail` on failure.
+**Errors:** HTTP **502** with body `{"success":false,"error":"<message>"}` (e.g. not connected, no map file from cloud). Clients should check HTTP status first, then read `error`.
 
-**Stub mode** (no `DREAME_USER` / `DREAME_PASSWORD`): the tool may return `success: true` with a stub `message` and empty `map` — not real map bytes; treat as misconfiguration for production consumers.
+**No credentials** (no `DREAME_USER` / `DREAME_PASSWORD`): the same 502 with the reason. There is no stub mode and no made-up map.
+
+- **`captured_at`** - When the robot made this map. While the robot moves, each request first asks it to upload a new one (about 3 s), so position and trail are current. A robot at rest returns its last map.
 
 ## Using this from robotics-mcp or yahboom-mcp
 
 1. **Direct HTTP** — From the same machine or LAN, call `http://127.0.0.1:10894/api/v1/map` (or host + port you configured). Parse JSON; base64-decode `raw_b64` or use `image` as a data URL / save to PNG.
-2. **MCP** — Use the `dreame` tool with `operation='map'` from a client that has dreame-mcp connected; same fields as REST.
-3. **Webapp proxy** — The Vite dev server proxies `/api` to the backend; for a **full URL** from another process, prefer the backend URL above unless you inject `VITE_DREAME_MAP_URL` / `VITE_DREAME_API_BASE` for a known origin.
+2. **MCP** - Use the `dreame_tool` tool with `operation='map'` from a client that has dreame-mcp connected. It returns a text summary; fetch the picture and `raw_b64` over REST.
+3. **Webapp proxy** - The Vite dev server proxies `/api` to the backend; for a **full URL** from another process, prefer the backend URL above or build the webapp with `VITE_DREAME_API_BASE`.
 
 **CORS:** The FastAPI app allows broad CORS for browser use; for server-to-server calls, plain HTTP is enough.
 
 ## Tasshack dependency
 
-Protocol and map logic are loaded at runtime from a local clone of [Tasshack/dreame-vacuum](https://github.com/Tasshack/dreame-vacuum) (default path `D:/Dev/repos/tasshack_dreame_vacuum_ref`, overridable with `DREAME_REF_PATH`). dreame-mcp does not vendor that code; it adapts it behind FastMCP and REST.
+Protocol and map logic are loaded at runtime from a local clone of [Tasshack/dreame-vacuum](https://github.com/Tasshack/dreame-vacuum) (default path `D:/Dev/repos/external/tasshack_dreame_vacuum_ref`, overridable with `DREAME_REF_PATH`). dreame-mcp does not vendor that code; it adapts it behind FastMCP and REST.
 
 ## Operational notes
 

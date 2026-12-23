@@ -49,7 +49,7 @@ It serves as a **map source** for other fleet tools (yahboom-mcp, robotics-mcp) 
 
 ### 3.2 Should have (v0.3)
 - [ ] Verify and fix `go_home` action mapping against actual device firmware
-- [ ] Verify `pause`, `find_robot` action mappings
+- [x] Verify `pause`, `find_robot` action mappings
 - [ ] Map polling / push updates via MQTT (currently optional/non-fatal)
 - [ ] Auth token persistence — save `DREAME_AUTH_KEY` after login so restarts don't re-auth
 - [ ] Consumable status (brush/filter wear %) — cloud API endpoint research needed
@@ -70,10 +70,10 @@ It serves as a **map source** for other fleet tools (yahboom-mcp, robotics-mcp) 
 
 ```
 Claude Desktop / Cursor
-    │  MCP SSE (stdio or http://localhost:10894/sse)
+    │  MCP (stdio or http://localhost:10894/mcp)
     ▼
 dreame-mcp server (FastMCP 3.1)
-    ├── dreame(operation)     ← portmanteau tool
+    ├── dreame_tool(operation) ← portmanteau tool
     ├── dreame_help()
     └── dreame_agentic_workflow(goal)  ← ctx.sample() SEP-1577
          │
@@ -103,7 +103,7 @@ Stable integration surface for **robotics-mcp**, **yahboom-mcp**, and other cons
 |--------|--------|
 | Transport | Single **`application/json`** response body — **no** multipart, **no** trailing binary stream |
 | Success shape | `success: true` plus inline base64 fields (see below) |
-| Failure shape | HTTP **502**, body `{"detail": "<message>"}` (FastAPI) — not the success object |
+| Failure shape | HTTP **502**, body `{"success": false, "error": "<message>"}` |
 | `raw_b64` | **Always on success** — base64 of raw Dreame cloud map file bytes (primary artifact for custom decoders / fleet pipelines) |
 | `image` | Optional — base64 **image** (no `data:` prefix) when Tasshack decode + `DreameVacuumMapRenderer.render_map` succeed |
 | `map_data` | Optional — `{ rooms, robot_position, charger_position }` when decode succeeds |
@@ -121,19 +121,19 @@ Stable integration surface for **robotics-mcp**, **yahboom-mcp**, and other cons
 | STATE | 2 | 1 | operating state enum |
 | ERROR | 2 | 2 | error code |
 | BATTERY_LEVEL | 3 | 1 | % |
-| CHARGING_STATUS | 3 | 2 | 0=not charging, 1=charging, 2=charged |
+| CHARGING_STATUS | 3 | 2 | 1=charging, 2=not charging, 3=charged, 5=returning to charge |
 | STATUS | 4 | 1 | detailed status |
-| CLEANING_TIME | 4 | 2 | seconds |
-| CLEANED_AREA | 4 | 3 | cm² |
+| CLEANING_TIME | 4 | 2 | minutes (the API returns seconds) |
+| CLEANED_AREA | 4 | 3 | m² |
 | SUCTION_LEVEL | 4 | 4 | fan speed code |
 
 | Action | siid | aiid | Status |
 |--------|------|------|--------|
 | start_clean (START) | 2 | 1 | ✅ confirmed |
-| pause (PAUSE) | 2 | 2 | untested |
+| pause (PAUSE) | 2 | 2 | ✅ confirmed 2026-12-23 |
 | go_home (CHARGE) | 3 | 1 | ✅ fixed — was wrong (2,4) |
 | stop (STOP) | 4 | 2 | untested |
-| find_robot (LOCATE) | 7 | 1 | untested |
+| find_robot (LOCATE) | 7 | 1 | ✅ accepted by the robot 2026-12-23 |
 
 ## 7. What robot vacuums at this level do NOT expose
 

@@ -47,6 +47,7 @@ fan speed) with a plain-text fallback.
 
 | Endpoint | Purpose |
 |---|---|
+| `POST /mcp` | MCP over streamable HTTP |
 | `GET /api/v1/health` | Liveness probe |
 | `GET /api/v1/status` | Robot status JSON |
 | `GET /api/v1/map` | Map JSON (rooms, path, zones, image) |
@@ -54,6 +55,8 @@ fan speed) with a plain-text fallback.
 | `GET /api/v1/map/pgm` / `yaml` | ROS2 nav2_map_server pair |
 | `POST /api/v1/control/{cmd}` | start_clean/stop/pause/go_home/find_robot |
 | `GET /api/v1/diagnostics` | Tool list, system info (CUA smoke testing) |
+| `GET` / `POST /api/v1/connection` | Read or change the connection settings |
+| `POST /api/v1/connection/reconnect` | Read `.env` again and connect |
 | `POST /api/v1/shutdown` | Graceful shutdown |
 | `GET /api/skills` | Skill list (`skill://` resources) |
 | `GET /api/logs` (+ export) | Activity log ring buffer |

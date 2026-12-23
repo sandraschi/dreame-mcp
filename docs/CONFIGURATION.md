@@ -12,7 +12,7 @@
 | `DREAME_REF_PATH` | no | Path to the Tasshack dreame-vacuum reference clone |
 | `DREAME_MCP_PORT` | no | Backend port (default `10894`) |
 | `DREAME_MCP_HOST` | no | Backend bind host (default `127.0.0.1`) |
-| `DREAME_IP` / `DREAME_TOKEN` | hybrid only | Local miio (null-token trick when token blank) |
+| `DREAME_IP` / `DREAME_TOKEN` | no | Local miio (null-token trick when token blank; current D20 Pro Plus firmware does not answer on the LAN) |
 | `OLLAMA_BASE_URL` | no | LLM chat backend (default `http://127.0.0.1:11434`) |
 
 Copy `.env.example` to `.env` and fill in your details. The `.env` file lives at
@@ -38,7 +38,7 @@ how control was lost and restored.
 |---|---|---|---|
 | Local | `DREAME_IP` | local UDP miio | no |
 | Cloud | `DREAME_USER` + `DREAME_PASSWORD` | cloud (DreameHome API) | yes |
-| Hybrid (recommended) | both | local first, cloud fallback | yes |
+| Hybrid | both | local when the robot answered at connect, else cloud | yes |
 
 The cloud path (Dreame-native `api.dreame.tech`) is the reliable one — it works
 even when the robot does not answer UDP miio (the null-token trick no longer

@@ -24,8 +24,8 @@ When an MCP tool or REST API call is made, the backend performs "Intelligent Rou
 
 | Request | Route | Implementation |
 | :--- | :--- | :--- |
-| **Control** (Start) | ⚡ Local | Direct UDP Packet (Fast) |
-| **Status** (Battery) | ⚡ Local | Direct UDP Packet (Fast) |
+| **Control** (Start) | ⚡ Local if the robot answered at connect, else ☁️ Cloud | Direct UDP packet or cloud action |
+| **Status** (Battery) | ⚡ Local if the robot answered at connect, else ☁️ Cloud | Direct UDP packet or cloud properties |
 | **Telemetry** (Map) | ☁️ Cloud | HTTPS Cloud Fetch (Slow) |
 
 ## Dependency Chain
@@ -36,9 +36,9 @@ When an MCP tool or REST API call is made, the backend performs "Intelligent Rou
 
 ## MCP tool vs structured fetchers
 
-The FastMCP tool `dreame(operation=...)` returns **Markdown** (optimized for LLM context in the chat). The same logic used by REST is exposed as async functions in `dreame_mcp.portmanteau`: `fetch_status_data`, `fetch_map_data`, and `execute_control_data`, each returning a **JSON-serializable dict** (e.g. `success`, `battery`, `error`). Tests in `tests/test_map.py` cover both layers.
+The FastMCP tool `dreame_tool(operation=...)` returns **Markdown** (optimized for LLM context in the chat). The same logic used by REST is exposed as async functions in `dreame_mcp.portmanteau`: `fetch_status_data`, `fetch_map_data`, and `execute_control_data`, each returning a **JSON-serializable dict** (e.g. `success`, `battery`, `error`). Tests in `tests/test_map.py` cover both layers.
 
 ---
 
 > [!TIP]
-> **Why Hybrid?** Normal cloud-only integrations suffer from 1-3 seconds of latency for simple commands. Hybrid mode ensures that when you click "Start," the vacuum reacts **instantly** over your local WiFi, even while the high-fidelity map is still loading from the cloud.
+> **Which mode?** Local control only works where the robot's firmware answers miio. The D20 Pro Plus on firmware 4.3.9 does not, so its commands and status go through the cloud (about 0.3 s each when measured on 2026-12-23).

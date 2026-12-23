@@ -26,7 +26,7 @@ Protocol layer extracted from [Tasshack/dreame-vacuum](https://github.com/Tassha
 
 ## Ports
 
-- Backend: **10894** (REST + MCP SSE)
+- Backend: **10894** (REST + MCP at `/mcp`, streamable HTTP)
 - Dashboard: **10895** (Vite dev server)
 
 ## Prerequisites
@@ -37,10 +37,10 @@ Protocol layer extracted from [Tasshack/dreame-vacuum](https://github.com/Tassha
    Set-Location dreame-mcp
    ```
 
-2. Clone the Tasshack dreame-vacuum reference repo (protocol + map layer). Default ref path is `D:/Dev/repos/tasshack_dreame_vacuum_ref`:
+2. Clone the Tasshack dreame-vacuum reference repo (protocol + map layer). Use the tag `v2.0.0b22`: newer releases (checked with v2.0.5) do not load here. Default ref path is `D:/Dev/repos/external/tasshack_dreame_vacuum_ref`:
    ```powershell
    Set-Location D:\Dev\repos
-   git clone https://github.com/Tasshack/dreame-vacuum tasshack_dreame_vacuum_ref
+   git clone --branch v2.0.0b22 https://github.com/Tasshack/dreame-vacuum external\tasshack_dreame_vacuum_ref
    Set-Location dreame-mcp
    ```
    (Adjust paths if your dev folder is not `D:\Dev\repos`; set `DREAME_REF_PATH` accordingly.)
@@ -59,14 +59,14 @@ Protocol layer extracted from [Tasshack/dreame-vacuum](https://github.com/Tassha
 | `DREAME_COUNTRY` |  | Cloud region, default `eu` |
 | `DREAME_DID` |  | Device ID, auto-discovered if single device |
 | `DREAME_AUTH_KEY` |  | Refresh token from previous login (speeds up startup) |
-| `DREAME_REF_PATH` |  | Path to tasshack ref clone (default: `D:/Dev/repos/tasshack_dreame_vacuum_ref`) |
+| `DREAME_REF_PATH` |  | Path to tasshack ref clone (default: `D:/Dev/repos/external/tasshack_dreame_vacuum_ref`) |
 | `DREAME_MCP_PORT` |  | Backend port (default: `10894`) |
 | `DREAME_IP` / `DREAME_TOKEN` |  | Local miio (null token if token empty); hybrid with cloud for maps |
 
 ## Development and tests
 
 - **Python** (repo root): `uv run ruff check src tests`, `uv run pytest` (CI sets `PYTHONPATH=src`; on Windows: `$env:PYTHONPATH = 'src'; uv run pytest tests`).
-- **MCP tool `dreame(operation=...)`** returns **Markdown** for LLM context. For **structured dicts** (same shapes as the REST handlers), import `fetch_status_data`, `fetch_map_data`, and `execute_control_data` from `dreame_mcp.portmanteau` (see `tests/test_map.py`).
+- **MCP tool `dreame_tool(operation=...)`** returns **Markdown** for LLM context. For **structured dicts** (same shapes as the REST handlers), import `fetch_status_data`, `fetch_map_data`, and `execute_control_data` from `dreame_mcp.portmanteau` (see `tests/test_map.py`).
 - **Live tests** (real robot + cloud): `DREAME_LIVE=1 uv run pytest tests --live` or `--live` flag.
 - **Webapp** (`webapp/`): `npm ci` then `npm run biome:ci` and `npm run build`.
 
@@ -76,11 +76,13 @@ This server supports three operational modes depending on your `.env` configurat
 
 | Mode | Credentials | Commands | Lidar Map | Notes |
 | :--- | :--- | :---: | :---: | :--- |
-| **Local** | `DREAME_IP` | ⚡ Local | ❌ No | Uses the **Null Token trick** (`000...000`) |
-| **Cloud** | `USER` + `PWD` | ☁️ Cloud | ✅ Yes | Subject to cloud latency and API rate limits |
-| **Hybrid** | **Both** | ⚡ **Local** | ✅ **Yes** | **Recommended**: Fast control + Full visual map |
+| **Local** | `DREAME_IP` | ⚡ Local | ❌ No | Uses the **Null Token trick** (`000...000`); only for firmware that still answers miio |
+| **Cloud** | `USER` + `PWD` | ☁️ Cloud | ✅ Yes | **Recommended** for the D20 Pro Plus. Same login as the DreameHome app |
+| **Hybrid** | **Both** | ⚡ **Local** | ✅ **Yes** | Local control where the robot answers, else everything uses the cloud |
 
 ### The "Null Token" Trick (Bypass)
+
+> Checked 2026-12-23: the D20 Pro Plus on firmware 4.3.9_1609 answers no miio request (UDP 54321) and has no open TCP port, so this trick does not work on it. Use the cloud login.
 
 For users avoiding the DreameHome cloud for controls, you do not need to extract a secret 32-character token. By providing only the `DREAME_IP`, the backend automatically uses a **Null Token** (`32 zeros`). This works on many bridged or circumvention-ready firmwares (like those used with the Tasshack protocol).
 
@@ -121,8 +123,8 @@ If you don't have `just` installed:
 {
   "mcpServers": {
     "dreame": {
-      "url": "http://localhost:10894/sse",
-      "transport": "sse"
+      "type": "http",
+      "url": "http://localhost:10894/mcp"
     }
   }
 }

@@ -2,6 +2,42 @@
 
 All notable changes to dreame-mcp are documented here.
 
+## [Unreleased] - 2026-12-23 (reassessment against the live robot)
+
+### Fixed
+- **Login errors name the real cause.** A wrong password was reported as "unknown
+  Xiaomi auth error" and "robot off Wi-Fi". The message now quotes Dreame's answer
+  and the attempts left before a lockout.
+- **Telemetry units and states.** Time was shown as seconds (it is minutes), area as
+  0.0 (it is m2, not cm2), and "not charging" as charging. Suction and state have
+  names, and `robot_error` reports faults of the robot.
+- **Live map.** The cloud file is a snapshot from the start of the clean. A moving
+  robot is now asked for a new map before each download; `captured_at` tells its age.
+- **ROS2 export.** The PGM comes from the robot's own grid instead of thresholds on
+  the colored picture; the YAML has the real origin. Both return 502 without a map.
+- **MCP over HTTP.** The documented `/sse` never existed. MCP is served at `/mcp`
+  (streamable HTTP). Four REST routes, "delete the logs" included, are no longer tools.
+- **Reconnect.** One failed try at startup no longer means offline until a restart.
+  A rejected password is never retried by itself. New: `POST /api/v1/connection/reconnect`
+  reads `.env` again.
+- **Commands** succeed only if the robot returns code 0. Status no longer waits 5 s for
+  a LAN path that does not answer. A `DREAME_DID` that is not in the account is an
+  error instead of silently commanding the first device.
+- **Agentic workflow** gives the LLM a real tool; before, it could only claim to act.
+- **Chat** receives the live status, the manual and the selected personality.
+- **Diagnostics** report the real tools, uptime, version and errors.
+- **Requests from other web sites** can no longer shut the server down or change its
+  connection.
+
+### Removed
+- The unused Mission Control page with invented battery and brush values, and the map
+  overlay that was drawn in the wrong place over an already annotated picture.
+
+### Known gaps
+- Not implemented: suction and water settings, room and zone cleaning, auto-empty,
+  consumables, cleaning history.
+- `stop` and `go_home` were not re-tested on the robot.
+
 ## [Unreleased] - 2026-09-06 (honest status)
 
 ### Fixed

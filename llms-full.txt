@@ -20,8 +20,8 @@ surface and the webapp dashboard.
 
 ## Deployment Guidelines
 ### Environment Setup
-1. Clone `https://github.com/Tasshack/dreame-vacuum` to a local path
-   (e.g. `D:/Dev/repos/tasshack_dreame_vacuum_ref`).
+1. Clone `https://github.com/Tasshack/dreame-vacuum` at tag `v2.0.0b22` to a local path
+   (e.g. `D:/Dev/repos/external/tasshack_dreame_vacuum_ref`).
 2. Point `DREAME_REF_PATH` to that directory (`.env.example` default).
 3. Configure `DREAME_USER`, `DREAME_PASSWORD`, `DREAME_COUNTRY` (cloud/maps) —
    and optionally `DREAME_IP`/`DREAME_TOKEN` for local hybrid control.
@@ -68,7 +68,7 @@ Skill: `skill://dreame-operator/SKILL.md`. Resource: `dreame://status`.
 | `DREAME_COUNTRY` | Cloud region (default `eu`) |
 | `DREAME_DID` | Device id (auto-discovered when single device) |
 | `DREAME_AUTH_KEY` | Refresh token from previous login |
-| `DREAME_IP` / `DREAME_TOKEN` | Local miio (null-token trick when token blank) |
+| `DREAME_IP` / `DREAME_TOKEN` | Local miio (null-token trick when token blank; current D20 Pro Plus firmware does not answer on the LAN) |
 | `DREAME_REF_PATH` | Tasshack ref clone path |
 | `DREAME_MCP_PORT` | Backend port (default `10894`) |
 | `DREAME_MCP_HOST` | Backend bind host (default `127.0.0.1`) |

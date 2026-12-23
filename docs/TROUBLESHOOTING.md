@@ -27,8 +27,17 @@ These are different states — read `mode` in `GET /api/v1/health` first:
   restart the backend.
 - **`offline`** — credentials exist but the robot is unreachable. `control.reason`
   and `startup_error` name the exact cause (local UDP path down and/or cloud
-  login error). Do NOT re-enter credentials for this — fix the robot's
-  network instead (see below).
+  login error). The backend retries by itself after 30 s, then less often, up
+  to every 15 min. No miio answer is normal for current firmware and says
+  nothing about the robot's Wi-Fi.
+
+## "Dreame rejected the password"
+
+The password in `.env` differs from the one of the DreameHome app; one wrong
+character is enough. The message says how many of the 5 attempts are left before
+Dreame locks the account. The backend does not retry in this state. Correct
+`DREAME_PASSWORD`, then press **Reconnect** on the Dashboard (or
+`POST /api/v1/connection/reconnect`), which reads `.env` again.
 
 ## Robot lost Wi-Fi / offline in the DreameHome app
 
@@ -37,8 +46,9 @@ config:
 
 1. The robot is missing from the router's DHCP client list and its last IP
    does not answer ping.
-2. `uv run python scripts/discover.py` from the repo root finds no miio
-   device (UDP 54321) anywhere on the LAN.
+2. The DreameHome app shows it as offline. (`scripts/discover.py` finding no
+   miio device proves nothing: the D20 Pro Plus on firmware 4.3.9 does not
+   answer there even while it is online and cleaning.)
 
 Re-establish the connection (maps and settings survive a Wi-Fi reset):
 
