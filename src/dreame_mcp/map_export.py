@@ -25,6 +25,20 @@ import logging
 logger = logging.getLogger("dreame-mcp.map_export")
 
 
+def _pixel_occupancy(pixel: int) -> int:
+    """MapPixelType of the Tasshack reference -> ROS2 occupancy."""
+    if pixel in (255, 251):  # WALL, OBSTACLE_WALL
+        return 100
+    if 1 <= pixel <= 63 or pixel in (249, 250, 253, 254):  # room number, cleaned, dirty, new, floor
+        return 0
+    return -1
+
+
+def pixels_to_occupancy(pixels: list[list[int]], width: int, height: int) -> list[int]:
+    """Flatten pixels[x][y] (y grows upwards) into rows that start at the top."""
+    return [_pixel_occupancy(pixels[x][y]) for y in range(height - 1, -1, -1) for x in range(width)]
+
+
 def occupancy_to_pgm(data: list[int], width: int, height: int) -> bytes:
     """Convert OccupancyGrid data array to PGM (Portable Gray Map) binary.
 

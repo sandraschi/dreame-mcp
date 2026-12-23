@@ -221,12 +221,12 @@ def mock_status():
     return DreameStatus(
         state="charging",
         battery=72,
-        fan_speed="1",
+        fan_speed="standard",
         is_charging=True,
         is_cleaning=False,
-        cleaned_area=23.5,
+        cleaned_area=23.0,
         cleaning_time=1800,
-        raw={"2.1": 3, "3.1": 72, "3.2": 1, "4.2": 1800, "4.3": 235000, "4.4": 1},
+        raw={"2.1": 6, "3.1": 72, "3.2": 1, "4.2": 30, "4.3": 23, "4.4": 1},
     )
 
 

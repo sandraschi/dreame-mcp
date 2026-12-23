@@ -1,7 +1,7 @@
 """Agentic workflow for Dreame robot vacuum (FastMCP 3.1 / SEP-1577).
 
-Uses ctx.sample() correctly: passes a text prompt to the LLM client,
-which then calls back into our registered MCP tools (dreame_tool) as needed.
+Hands the goal to the client's LLM together with one tool, robot(), which the
+LLM calls through ctx.sample() to read from or command the robot.
 """
 
 from __future__ import annotations
@@ -12,10 +12,19 @@ from typing import Annotated
 from fastmcp import Context
 from pydantic import Field
 
-from .portmanteau import fetch_status_data
+from .portmanteau import _DreameOperation, dreame_tool, fetch_status_data
 from .state import _state
 
 logger = logging.getLogger("dreame-mcp.agentic")
+
+
+async def robot(operation: _DreameOperation) -> str:
+    """Read from or command the robot vacuum.
+
+    status, battery and map only read. start_clean, stop, pause, go_home
+    (return to the dock) and find_robot (play a sound) make it act.
+    """
+    return await dreame_tool(operation=operation)
 
 
 async def dreame_agentic_workflow(
@@ -26,9 +35,9 @@ async def dreame_agentic_workflow(
 ) -> str:
     """Achieve a high-level Dreame robot vacuum goal via LLM planning (SEP-1577 sampling).
 
-    The LLM client (Claude Desktop / cursor) receives the goal + status snapshot
-    and may call back into dreame_tool via the MCP connection to gather status,
-    map, or issue control commands.
+    The client's LLM receives the goal, a status snapshot and a robot tool with
+    the operations of dreame_tool. The client must support MCP sampling with
+    tools; with one that does not, call dreame_tool directly.
 
     ## Return Format
     Markdown summary of the planned steps and outcome, or "Workflow failed: <err>"
@@ -51,21 +60,13 @@ async def dreame_agentic_workflow(
     prompt = (
         f"Current robot status: {status_summary}\n\n"
         f"Goal: {goal}\n\n"
-        "Available MCP tools (call via dreame_tool):\n"
-        "  dreame_tool(operation='status')      — get full status\n"
-        "  dreame_tool(operation='map')         — get LIDAR map\n"
-        "  dreame_tool(operation='start_clean') — start cleaning\n"
-        "  dreame_tool(operation='stop')        — stop\n"
-        "  dreame_tool(operation='pause')       — pause\n"
-        "  dreame_tool(operation='go_home')     — return to dock\n"
-        "  dreame_tool(operation='find_robot')  — play locator sound\n"
-        "  dreame_tool(operation='battery')     — battery % only\n\n"
-        "Plan and execute steps to achieve the goal. "
-        "Summarize what you did and the outcome."
+        "Call the robot tool to achieve the goal, one step at a time, and send only the "
+        "commands the goal asks for. Then summarize what the tool results show. "
+        "Report a step as done only if you called the tool and it said so."
     )
 
     try:
-        result = await ctx.sample(prompt)
+        result = await ctx.sample(prompt, tools=[robot])
         text = getattr(result, "text", None)
         return text or str(result)
     except Exception as e:

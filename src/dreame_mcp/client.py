@@ -24,15 +24,23 @@ import importlib.util
 import json
 import logging
 import os
+import socket
 import sys
 import threading
+import time
 import types as _types
+from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass, field
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from dotenv import load_dotenv
+
+from .map_export import pixels_to_occupancy
+from .telemetry import MOVING_STATES, decode_status
 
 logger = logging.getLogger("dreame-mcp.client")
 
@@ -42,7 +50,8 @@ logger = logging.getLogger("dreame-mcp.client")
 
 EXECUTOR_TIMEOUT = 35  # max wall-clock for any run_in_executor call
 MAP_FETCH_TIMEOUT = 60  # signed URL + decode/render; align with tests and slow cloud
-CONNECT_TIMEOUT = 30  # login + MQTT setup
+CONNECT_TIMEOUT = 30  # login + device lookup + one LAN probe
+MAP_REFRESH_WAIT = 5  # a moving robot uploads a requested map within about 3 s
 
 # ---------------------------------------------------------------------------
 # Tasshack ref clone bootstrap
@@ -235,9 +244,10 @@ class DreameStatus:
     fan_speed: str = "unknown"
     is_charging: bool = False
     is_cleaning: bool = False
-    cleaned_area: float = 0.0
-    cleaning_time: int = 0
-    error: str | None = None
+    cleaned_area: float = 0.0  # m2
+    cleaning_time: int = 0  # seconds
+    robot_error: str | None = None  # fault the robot itself reports
+    error: str | None = None  # why there is no telemetry
     raw: dict = field(default_factory=dict)
 
 
@@ -251,27 +261,9 @@ _PROP_ERROR = {"did": None, "siid": 2, "piid": 2}  # error code
 _PROP_BATTERY = {"did": None, "siid": 3, "piid": 1}  # battery %
 _PROP_CHARGING = {"did": None, "siid": 3, "piid": 2}  # charging status
 _PROP_STATUS = {"did": None, "siid": 4, "piid": 1}  # detailed status
-_PROP_TIME = {"did": None, "siid": 4, "piid": 2}  # cleaning time s
-_PROP_AREA = {"did": None, "siid": 4, "piid": 3}  # cleaned area cm²
+_PROP_TIME = {"did": None, "siid": 4, "piid": 2}  # cleaning time, minutes
+_PROP_AREA = {"did": None, "siid": 4, "piid": 3}  # cleaned area, m²
 _PROP_FANSPEED = {"did": None, "siid": 4, "piid": 4}  # suction level
-
-# ref: custom_components/dreame_vacuum/dreame/types.py  DreameVacuumState
-_STATE_MAP = {
-    1: "sweeping",
-    2: "idle",
-    3: "paused",
-    4: "error",
-    5: "returning",
-    6: "charging",
-    7: "mopping",
-    8: "drying",
-    9: "washing",
-    10: "returning_washing",
-    11: "building",
-    12: "sweeping_and_mopping",
-    13: "charging_completed",
-    14: "upgrading",
-}
 
 _CLOUD_FILE_METHODS = frozenset({"get_device_file", "get_file", "get_file_url", "get_interim_file_url"})
 
@@ -283,34 +275,21 @@ _ACTION_MAP = {
     "stop": (4, 2),  # STOP
     "find_robot": (7, 1),  # LOCATE
 }
+_ACTION_REQUEST_MAP = (6, 1)
 
 
-def _pick_cloud_device(devices: list, want_ip: str | None) -> dict | None:
-    """Select one device from get_devices() for map/DID. Avoid wrong-robot `devices[0]`."""
-    if not devices:
-        return None
+def _pick_target(devices: list, did: str | None, want_ip: str | None) -> dict | None:
+    """Select the account's device to command, or None rather than a wrong robot.
+
+    DREAME_DID decides when it is set; then DREAME_IP; then the only device.
+    """
+    if did:
+        return next((d for d in devices if str(d.get("did", "")) == str(did)), None)
     if want_ip:
         m = next((d for d in devices if d.get("localip") == want_ip), None)
         if m:
             return m
-    if len(devices) == 1:
-        d0 = devices[0]
-        lip = d0.get("localip")
-        if want_ip and lip and str(lip) not in ("", "Unknown", "unknown") and lip != want_ip:
-            logger.warning(
-                "Only one cloud device: localip=%r != DREAME_IP=%r — set DREAME_DID if this is the wrong device.",
-                lip,
-                want_ip,
-            )
-        return d0
-    if want_ip:
-        logger.error(
-            "DREAME_IP not in cloud list (stale Dreame app data). Set DREAME_DID. Reported localips: %s",
-            [d.get("localip") for d in devices],
-        )
-    else:
-        logger.error("Multiple cloud devices: set DREAME_DID or DREAME_IP to pick the right vacuum.")
-    return None
+    return devices[0] if len(devices) == 1 else None
 
 
 def _miot_did_slots(n: int, cloud_did: str | None) -> list[str]:
@@ -331,8 +310,46 @@ def _miot_did_slots(n: int, cloud_did: str | None) -> list[str]:
 # ---------------------------------------------------------------------------
 
 
-def _classify_cloud_failure(cloud) -> str:
+@contextmanager
+def _capture_login_failure() -> Iterator[dict]:
+    """Collect why the reference protocol's login() failed.
+
+    login() returns only False and logs the server's answer, so the log record
+    is the one place that says "user password not match" and how many attempts
+    remain before Dreame locks the account.
+    """
+    seen: dict = {}
+
+    class _Reader(logging.Handler):
+        def emit(self, record: logging.LogRecord) -> None:
+            prefix, _, answer = record.getMessage().partition(":")
+            if prefix.strip().lower() != "login failed":
+                return
+            try:
+                data = json.loads(answer)
+            except json.JSONDecodeError:
+                data = {"error_description": answer.strip()}
+            if isinstance(data, dict):
+                seen.update(data)
+
+    ref_logger = logging.getLogger(f"{_DREAME_PKG}.protocol")
+    reader = _Reader()
+    ref_logger.addHandler(reader)
+    try:
+        yield seen
+    finally:
+        ref_logger.removeHandler(reader)
+
+
+def _is_password_rejection(answer: dict) -> bool:
+    return "password" in str(answer.get("error_description", "")).lower()
+
+
+def _classify_cloud_failure(cloud, answer: dict | None = None) -> str:
     """Turn a failed DreameHome cloud login into an actionable reason.
+
+    `answer` is what Dreame's own login server said. The rest covers the legacy
+    Xiaomi client of a v1 reference clone.
 
     Xiaomi auth error codes: 70016 = wrong username/password, 70002 = user not
     registered, 87001 = rate-limited, 20013 = 2FA pending. The ref clone keeps
@@ -340,6 +357,17 @@ def _classify_cloud_failure(cloud) -> str:
     """
     if cloud is None:
         return "no cloud protocol available"
+    if answer:
+        said = answer.get("error_description") or answer.get("error") or "no reason given"
+        left = ""
+        if answer.get("remains") is not None:
+            left = f" {answer['remains']} of {answer.get('maxAttempts', '?')} attempts left before a lockout."
+        if _is_password_rejection(answer):
+            return (
+                f"Dreame rejected the password for DREAME_USER ({said}).{left} "
+                "Compare it character by character with the one that opens the DreameHome app."
+            )
+        return f"Dreame login failed: {said}.{left}"
     verification = getattr(cloud, "verification_url", None)
     captcha = getattr(cloud, "captcha_img", None)
     if verification:
@@ -357,7 +385,7 @@ def _classify_cloud_failure(cloud) -> str:
         return "cloud login failed: Xiaomi says the account does not exist (70002)"
     if code:
         return f"cloud login failed: Xiaomi error code {code}"
-    return "cloud login failed: unknown Xiaomi auth error (check DREAME_USER/DREAME_PASSWORD/DREAME_COUNTRY)"
+    return "cloud login failed without a reason (check DREAME_USER/DREAME_PASSWORD/DREAME_COUNTRY)"
 
 
 class DreameHomeClient:
@@ -394,10 +422,16 @@ class DreameHomeClient:
         self._last_protocol_error: str | None = None
         # Reason for a failed DreameHome cloud login (surfaced via /api/v1/health).
         self._cloud_error: str | None = None
+        # Dreame said the password is wrong: every further try costs one of 5 attempts.
+        self.password_rejected = False
 
     @property
     def cloud_error(self) -> str | None:
         return self._cloud_error
+
+    def cloud_ready(self) -> bool:
+        """True while the Dreame-native cloud session is logged in."""
+        return self._dreame_cloud is not None and bool(getattr(self._dreame_cloud, "_logged_in", False))
 
     # ------------------------------------------------------------------
     # Lifecycle
@@ -447,15 +481,8 @@ class DreameHomeClient:
 
     @property
     def connected(self) -> bool:
-        """True if local protocol is live OR the Dreame-native cloud is logged in."""
-        if self._dreame_cloud is not None and getattr(self._dreame_cloud, "_logged_in", False):
-            return True
-        if not self._protocol:
-            return False
-        try:
-            return bool(getattr(self._protocol, "connected", False)) or bool(self._ip)
-        except Exception:
-            return False
+        """True if the robot answered locally OR the Dreame-native cloud is logged in."""
+        return self.cloud_ready() or self.local_miot_ready()
 
     @property
     def auth_key(self) -> str | None:
@@ -526,7 +553,8 @@ class DreameHomeClient:
 
         cloud = self._dreame_cloud or (getattr(self._protocol, "cloud", None) if self._username else None)
         if cloud is not None:
-            ok = cloud.login()
+            with _capture_login_failure() as answer:
+                ok = cloud.login()
             if ok:
                 logger.info("Cloud login OK (%s)", type(cloud).__name__)
                 self._cloud_error = None
@@ -544,14 +572,16 @@ class DreameHomeClient:
                 elif isinstance(devices, list):
                     records = devices
                 if records:
-                    target = None
-                    if self._ip:
-                        target = next((d for d in records if d.get("localip") == self._ip), None)
-                    if not target:
-                        target = next((d for d in records if str(d.get("did", "")) == str(self._did)), None)
-                    if not target:
-                        target = records[0]
-                    if target:
+                    target = _pick_target(records, self._did, self._ip)
+                    if target is None:
+                        known = [f"{d.get('did')} ({d.get('model')})" for d in records]
+                        self._cloud_error = (
+                            f"DREAME_DID {self._did or '(not set)'} does not pick one of this account's "
+                            f"devices: {', '.join(known)}"
+                        )
+                        logger.error(self._cloud_error)
+                        cloud._logged_in = False
+                    else:
                         self._did = str(target.get("did", "")) or self._did
                         # The cloud client was constructed before the DID was
                         # known, and it builds every command payload from its own
@@ -573,13 +603,12 @@ class DreameHomeClient:
                     except Exception as e:
                         logger.debug("cloud get_device_info failed: %s", e)
             else:
-                self._cloud_error = _classify_cloud_failure(cloud)
+                self._cloud_error = _classify_cloud_failure(cloud, answer)
+                self.password_rejected = _is_password_rejection(answer)
                 logger.warning("Cloud login failed: %s", self._cloud_error)
 
-        self._apply_local_miot_tuning()
-
-        cloud_ok = self._dreame_cloud is not None and getattr(self._dreame_cloud, "_logged_in", False)
-        local_ok = bool(getattr(self._protocol, "connected", False))
+        cloud_ok = self.cloud_ready()
+        local_ok = self._probe_local()
         if not local_ok and not cloud_ok:
             logger.error("No local connection and cloud login failed")
             return False
@@ -610,7 +639,8 @@ class DreameHomeClient:
         return True
 
     def disconnect(self) -> None:
-        """Tear down protocol; executor is kept for process lifetime (server exit)."""
+        """Tear down protocol and worker threads. A reconnect uses a new client."""
+        self._executor.shutdown(wait=False)
         if self._protocol is not None:
             try:
                 self._protocol.disconnect()
@@ -620,6 +650,23 @@ class DreameHomeClient:
         self._dreame_cloud = None
         self._map_manager = None
         self._map_renderer = None
+
+    def _probe_local(self) -> bool:
+        """Try the LAN path once per connect.
+
+        Current firmware does not answer, and each miio handshake then waits 5
+        seconds. Asking once here instead of before every request keeps status
+        and control fast when only the cloud path works.
+        """
+        dev = getattr(self._protocol, "device", None)
+        if not dev or not self._ip or not _miio_answers(self._ip):
+            return False
+        self._apply_local_miot_tuning()
+        try:
+            dev.send_handshake()
+        except Exception as e:
+            logger.warning("Local miio handshake failed: %s", e)
+        return self.local_miot_ready()
 
     def _apply_local_miot_tuning(self) -> None:
         """DreameVacuumDeviceProtocol uses MiIOProtocol(..., timeout=2); slow Wi-Fi often needs more."""
@@ -659,35 +706,10 @@ class DreameHomeClient:
             ]
             props = [{**b, "did": d} for b, d in zip(bases, dids, strict=True)]
             result = self._safe_call("send", "get_properties", props)
-            if result is None:
-                return DreameStatus(error="No response from device")
-
-            raw = {f"{r['siid']}.{r['piid']}": r.get("value") for r in result if "value" in r}
-
-            state_code = raw.get("2.1", 0)  # STATE
-            battery = raw.get("3.1", 0)  # BATTERY_LEVEL
-            charging_code = raw.get("3.2", 0)  # CHARGING_STATUS
-            fan_speed = raw.get("4.4", 0)  # SUCTION_LEVEL
-            time_s = raw.get("4.2", 0) or 0  # CLEANING_TIME
-            area_cm2 = raw.get("4.3", 0) or 0  # CLEANED_AREA
-
-            state_str = _STATE_MAP.get(state_code, f"state_{state_code}")
-            is_charging = charging_code in (1, 2)
-            # States that put the robot to work on the floor, per DreameVacuumState
-            # in the reference types.py. CHARGING(6) and BUILDING(11) are not
-            # cleaning; SWEEPING_AND_MOPPING(12) is.
-            is_cleaning = state_code in (1, 7, 12, 25, 27, 38, 101)
-
-            return DreameStatus(
-                state=state_str,
-                battery=int(battery),
-                fan_speed=str(fan_speed),
-                is_charging=is_charging,
-                is_cleaning=is_cleaning,
-                cleaned_area=round(area_cm2 / 10000, 2),
-                cleaning_time=int(time_s),
-                raw=raw,
-            )
+            raw = {f"{r['siid']}.{r['piid']}": r["value"] for r in result or [] if "value" in r}
+            if "2.1" not in raw:
+                return DreameStatus(error=self._no_answer_reason())
+            return DreameStatus(**decode_status(raw), raw=raw)
         except Exception as e:
             logger.exception("get_status failed")
             return DreameStatus(error=str(e))
@@ -705,17 +727,37 @@ class DreameHomeClient:
                 "action",
                 {"did": str(self._did), "siid": siid, "aiid": aiid, "in": []},
             )
-            if result is not None:
-                return {"success": True, "message": f"Sent {cmd}", "result": result}
-            return {"success": False, "error": f"No response for {cmd}"}
+            if result is None:
+                return {"success": False, "error": f"{cmd} was not confirmed. {self._no_answer_reason()}"}
+            code = result.get("code", 0) if isinstance(result, dict) else 0
+            if code != 0:
+                return {"success": False, "error": f"The robot refused {cmd} (code {code})", "result": result}
+            return {"success": True, "message": f"Robot accepted {cmd}", "result": result}
         except Exception as e:
             logger.exception("control(%s) failed", cmd)
             return {"success": False, "error": str(e)}
+
+    def _no_answer_reason(self) -> str:
+        """Why the robot did not answer: offline for the cloud, or just silent."""
+        if self.cloud_ready():
+            try:
+                devices = self._dreame_cloud.get_devices()  # type: ignore[union-attr]
+                records = devices.get("page", {}).get("records", []) if isinstance(devices, dict) else []
+                mine = _pick_target(records, self._did, None)
+                if mine is not None and mine.get("online") is False:
+                    return "The Dreame cloud says the robot is offline (off Wi-Fi or switched off)."
+            except Exception as e:
+                logger.debug("device list for diagnosis failed: %s", e)
+            return "The Dreame cloud did not return an answer from the robot. Try again in a moment."
+        return self._last_protocol_error or "No response from the robot."
 
     def _safe_call(self, method: str, *args, **kwargs) -> Any:
         """Call protocol methods; fall back to the Dreame-native cloud when local fails."""
         if not self._protocol:
             return None
+        if self.cloud_ready() and not self.local_miot_ready():
+            # The LAN path did not answer at connect; asking again costs 5 s per call.
+            return self._safe_call_cloud(method, *args, **kwargs)
 
         func = getattr(self._protocol, method, None)
         cloud = getattr(self._protocol, "cloud", None)
@@ -757,16 +799,45 @@ class DreameHomeClient:
             out = cfunc(*args, **kwargs)
             if out is not None:
                 self._last_protocol_error = None
-                logger.info("Cloud fallback OK [%s]", method)
             return out
         except Exception as e:
             self._last_protocol_error = str(e)
-            logger.error("Cloud fallback failed [%s]: %s", method, e)
+            logger.error("Cloud call failed [%s]: %s", method, e)
             return None
 
     # ------------------------------------------------------------------
     # Map - the critical path that was hanging
     # ------------------------------------------------------------------
+
+    def _refresh_live_map(self) -> None:
+        """Have a moving robot upload its current map before it is downloaded.
+
+        The robot uploads a map when a job starts. Until something asks for a
+        new one, that file keeps showing the position and the trail from the
+        start of the job.
+        """
+        cloud = self._dreame_cloud
+        if cloud is None or not self.cloud_ready():
+            return
+        try:
+            did = str(self._did)
+            state = cloud.send("get_properties", [{**_PROP_STATE, "did": did}])
+            if not state or state[0].get("value") not in MOVING_STATES:
+                return
+            before = self._map_upload_mark()
+            frame = json.dumps({"req_type": 1, "frame_type": "I", "force_type": 1}, separators=(",", ":"))
+            siid, aiid = _ACTION_REQUEST_MAP
+            cloud.send("action", {"did": did, "siid": siid, "aiid": aiid, "in": [{"piid": 2, "value": frame}]})
+            deadline = time.monotonic() + MAP_REFRESH_WAIT
+            while time.monotonic() < deadline and self._map_upload_mark() == before:
+                time.sleep(0.5)
+        except Exception as e:
+            logger.warning("Could not request a fresh map: %s", e)
+
+    def _map_upload_mark(self) -> Any:
+        """Changes whenever the robot uploads a map (property 6.3 OBJECT_NAME)."""
+        r = self._dreame_cloud.get_properties("6.3")  # type: ignore[union-attr]
+        return r[0].get("updateDate") if r else None
 
     def _resolve_live_map_object_name(self) -> str | None:
         """HA map.py: prefer OBJECT_NAME from get_properties(6.3) over the model/uid/did/0 string alone.
@@ -869,8 +940,10 @@ class DreameHomeClient:
             return raw
         return None
 
-    async def get_map(self) -> dict:
+    async def get_map(self, include_grid: bool = False) -> dict:
         """Fetch and decode the current map. Returns base64 PNG if rendering works.
+
+        `include_grid` adds the occupancy grid for the ROS2 export.
 
         Timeout-guarded: aborts after MAP_FETCH_TIMEOUT seconds to prevent
         indefinite hangs when DreameHome cloud is unreachable.
@@ -878,7 +951,7 @@ class DreameHomeClient:
         loop = asyncio.get_event_loop()
         try:
             return await asyncio.wait_for(
-                loop.run_in_executor(self._executor, self._get_map_sync),
+                loop.run_in_executor(self._executor, self._get_map_sync, include_grid),
                 timeout=MAP_FETCH_TIMEOUT,
             )
         except TimeoutError:
@@ -889,11 +962,12 @@ class DreameHomeClient:
                 "timeout": True,
             }
 
-    def _get_map_sync(self) -> dict:
+    def _get_map_sync(self, include_grid: bool = False) -> dict:
         with self._map_fetch_lock:
             if not self._protocol:
                 return {"success": False, "error": "Not connected"}
             try:
+                self._refresh_live_map()
                 name_resolved = self._resolve_live_map_object_name()
                 raw: bytes | None = None
                 on_display: str | None = name_resolved
@@ -997,6 +1071,10 @@ class DreameHomeClient:
                             if out:
                                 result["image"] = base64.b64encode(out).decode()
                             result["map_data"] = _map_object_to_dict(mdl)
+                            if mdl.timestamp_ms:
+                                result["captured_at"] = datetime.fromtimestamp(mdl.timestamp_ms / 1000).isoformat()
+                            if include_grid:
+                                result["grid"] = _occupancy_grid(mdl)
                         else:
                             result["render_error"] = (
                                 "decode_map returned no MapData (partial decode failed or wrong key)"
@@ -1077,7 +1155,7 @@ def _map_object_to_dict(map_data) -> dict[str, Any]:
                 "p3": {"x": a.x2, "y": a.y2},
                 "p4": {"x": a.x3, "y": a.y3},
             }
-            for a in (getattr(map_data, "no_mop_areas", []) or [])
+            for a in (getattr(map_data, "no_mopping_areas", []) or [])
         ],
     }
     dim = getattr(map_data, "dimensions", None)
@@ -1095,14 +1173,48 @@ def _map_object_to_dict(map_data) -> dict[str, Any]:
     return d
 
 
+def _occupancy_grid(map_data) -> dict[str, Any]:
+    """Occupancy values plus the scale and origin nav2_map_server needs."""
+    dim = map_data.dimensions
+    return {
+        "data": pixels_to_occupancy(map_data.pixel_type.tolist(), dim.width, dim.height),
+        "width": dim.width,
+        "height": dim.height,
+        "resolution": dim.grid_size / 1000,
+        "origin": (dim.original_left / 1000, dim.original_top / 1000, 0.0),
+    }
+
+
+def _miio_answers(ip: str, tries: int = 2, wait: float = 1.5) -> bool:
+    """True when something at `ip` answers the standard miio hello on UDP 54321."""
+    hello = bytes.fromhex("21310020" + "ff" * 28)
+    with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+        s.settimeout(wait)
+        for _ in range(tries):
+            try:
+                s.sendto(hello, (ip, 54321))
+                s.recvfrom(1024)
+                return True
+            except OSError:
+                continue
+    return False
+
+
 def _point_to_dict(point) -> dict | None:
-    if point is None:
+    # 32767 is the robot's "position unknown".
+    if point is None or getattr(point, "x", None) == 32767:
         return None
     return {"x": getattr(point, "x", 0), "y": getattr(point, "y", 0)}
 
 
-def client_from_env() -> DreameHomeClient | None:
-    """Build a DreameHomeClient from environment variables supporting Hybrid Mode."""
+def client_from_env(reload: bool = False) -> DreameHomeClient | None:
+    """Build a DreameHomeClient from environment variables supporting Hybrid Mode.
+
+    `reload` re-reads the repo's .env over the current values, so an edit made
+    by hand counts without a restart.
+    """
+    if reload:
+        load_dotenv(Path(__file__).resolve().parent.parent.parent / ".env", override=True)
     load_dotenv()
     if not os.environ.get("DREAME_USER") and not os.environ.get("DREAME_IP"):
         # Fleet starters may launch uvicorn with a CWD outside the repo root,
@@ -1120,7 +1232,7 @@ def client_from_env() -> DreameHomeClient | None:
     # 2. Cloud: Must have User + Password
 
     if not (user and pwd) and not ip:
-        logger.warning("No credentials (cloud or local) set - running in stub mode")
+        logger.warning("No credentials (cloud or local) set - not connecting")
         return None
 
     ref_raw = os.environ.get("DREAME_REF_PATH", "").strip()

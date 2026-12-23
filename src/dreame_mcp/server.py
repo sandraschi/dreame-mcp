@@ -7,9 +7,13 @@ import asyncio
 import logging
 import os
 import re
+import signal
 import sys
+import time
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime
+from importlib.metadata import version
 from pathlib import Path
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
@@ -19,12 +23,14 @@ from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from fastmcp import FastMCP
+from fastmcp import __version__ as fastmcp_version
 from fastmcp.server.server import ToolResult  # type: ignore[attr-defined]
 
 from .activity_log import ActivityLog, create_log_router, install_log_handler
 from .agentic import dreame_agentic_workflow
 from .client import DreameHomeClient, client_from_env
 from .portmanteau import (
+    _format_status_md,
     dreame_tool,
     execute_control_data,
     fetch_map_data,
@@ -42,12 +48,16 @@ logging.basicConfig(
     stream=sys.stderr,
 )
 logger = logging.getLogger("dreame-mcp")
+_started = time.monotonic()
 
 
 def _mode(client) -> str:
-    """Connection mode: hybrid/local/cloud when live, else unconfigured/offline."""
+    """The paths that work right now: hybrid/local/cloud, else unconfigured/offline."""
     if client:
-        return "hybrid" if (client._ip and client._username) else ("local" if client._ip else "cloud")
+        local, cloud = client.local_miot_ready(), client.cloud_ready()
+        if local or cloud:
+            return "hybrid" if (local and cloud) else ("local" if local else "cloud")
+        return "offline"
     return "unconfigured" if not _state.get("configured", False) else "offline"
 
 
@@ -110,47 +120,95 @@ def update_dotenv(values: dict[str, str], path: Path | None = None) -> Path:
     return target
 
 
+_establish_lock = asyncio.Lock()
+
+
 async def _establish(client):
-    """Connect one client and record the outcome in _state. Shared by lifespan
-    startup and the Settings reconnect endpoint."""
-    _state["configured"] = client is not None
-    if client is None:
-        _state["connection"] = _connection_snapshot(None)
-        _state["startup_error"] = "No credentials (DREAME_IP/TOKEN or USER/PWD) — not configured"
+    """Replace the live client with this one and record the outcome in _state.
+
+    Shared by startup, the Settings endpoints and the reconnect loop.
+    """
+    async with _establish_lock:
+        await _teardown()
         _state["client"] = None
-        return
-    ok = await client.connect()
-    _state["connection"] = _connection_snapshot(client)
-    if ok:
-        _state["client"] = client
-        _state["startup_error"] = None
-        mode = "Hybrid" if (client._ip and client._username) else ("Local" if client._ip else "Cloud")
-        logger.info("Dreame Protocol client connected [%s] (DID=%s)", mode, client._did)
-        if client.auth_key:
-            logger.debug("Auth key available (DREAME_AUTH_KEY set)")
-    else:
-        _state["client"] = None
-        _state["startup_error"] = " | ".join(offline_reasons())
-        logger.warning("Dreame Protocol connect failed — robot offline (%s)", _state["startup_error"])
+        _state["configured"] = client is not None
+        _state["password_rejected"] = False
+        if client is None:
+            _state["connection"] = _connection_snapshot(None)
+            _state["startup_error"] = "No credentials (DREAME_IP/TOKEN or USER/PWD) - not configured"
+            return
+        ok = await client.connect()
+        _state["connection"] = _connection_snapshot(client)
+        if ok:
+            _state["client"] = client
+            _state["startup_error"] = None
+            logger.info("Dreame client connected [%s] (DID=%s)", _mode(client), client._did)
+        else:
+            _state["password_rejected"] = client.password_rejected
+            _state["startup_error"] = " | ".join(offline_reasons())
+            client.disconnect()
+            logger.warning("Dreame connect failed (%s)", _state["startup_error"])
 
 
-async def _teardown() -> None:
-    """Disconnect the live client, if any. Shared by lifespan shutdown and the
-    stdio entry point."""
-    c = _state.get("client")
-    if c:
-        c.disconnect()
+RECONNECT_FIRST_WAIT = 30
+RECONNECT_MAX_WAIT = 900
+
+
+def _should_reconnect() -> bool:
+    """True when another try can help. A rejected password needs a person: each
+    further try would use up one of the few Dreame allows before a lockout."""
+    if not _state.get("configured", False) or _state.get("password_rejected", False):
+        return False
+    client = _state.get("client")
+    return client is None or not client.connected
+
+
+async def _keep_connected() -> None:
+    """Reconnect after the cloud or the network was away. One failed try at
+    startup used to leave the server offline until somebody restarted it."""
+    wait = RECONNECT_FIRST_WAIT
+    while True:
+        await asyncio.sleep(wait)
+        if _establish_lock.locked() or not _should_reconnect():
+            wait = RECONNECT_FIRST_WAIT
+            continue
+        logger.info("Dreame connection is down, reconnecting")
+        try:
+            await _establish(client_from_env())
+        except Exception:
+            logger.exception("Reconnect failed")
+        wait = min(wait * 2, RECONNECT_MAX_WAIT)
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI):
-    logger.info("Dreame MCP starting")
+async def _robot_connection():
+    """Connect, stay connected while the server runs, disconnect on the way out."""
     await _establish(client_from_env())
+    keeper = asyncio.create_task(_keep_connected())
+    try:
+        yield
+    finally:
+        keeper.cancel()
+        await _teardown()
 
-    yield
 
-    logger.info("Dreame MCP shutting down")
-    await _teardown()
+async def _teardown() -> None:
+    """Disconnect the live client, if any."""
+    c = _state.get("client")
+    if c:
+        try:
+            c.disconnect()
+        except Exception as e:
+            logger.debug("disconnect failed: %s", e)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    logger.info("Dreame MCP starting")
+    # mcp_app is mounted, and a mounted app's own lifespan does not run by itself.
+    async with mcp_app.lifespan(mcp_app), _robot_connection():
+        yield
+    logger.info("Dreame MCP stopped")
 
 
 #: The web app's own pages: its two local ports, the desktop app, and the same
@@ -220,7 +278,9 @@ async def global_exception_handler(request, exc):
     )
 
 
-mcp = FastMCP.from_fastapi(app, name="Dreame D20 Pro Plus")
+# Not FastMCP.from_fastapi(app): that turned every REST route existing at this
+# point into a tool as well, "delete the logs" included.
+mcp = FastMCP(name="Dreame D20 Pro Plus", version=version("dreame-mcp"))
 
 _READ_ONLY = {"readonly": True}
 _MUTATING = {}
@@ -232,8 +292,10 @@ _MUTATING = {}
 _HELP_CATEGORIES = {
     "status": "Robot status (battery, state, area). dreame_tool(operation='status').",
     "map": "LIDAR map image + room data. dreame_tool(operation='map').",
-    "control": "start_clean, stop, pause, go_home, find_robot. Supports Local (IP/Token) or Cloud.",
-    "connection": "Set DREAME_IP/TOKEN (Local) or DREAME_USER/PASSWORD (Cloud).",
+    "control": "start_clean, stop, pause, go_home, find_robot. Sent through the Dreame cloud, "
+    "or directly when the robot answers on the home network.",
+    "connection": "Set DREAME_USER/DREAME_PASSWORD (the DreameHome app login) in .env. "
+    "DREAME_IP/DREAME_TOKEN only help robots whose firmware still answers miio on the home network.",
     "agentic": "dreame_agentic_workflow(goal=...) — LLM plans and executes multi-step goals via sampling.",
 }
 
@@ -285,14 +347,16 @@ async def dreame_shutdown() -> dict:
     dreame_shutdown()
     """
     logger.info("dreame_shutdown requested")
-    c = _state.get("client")
-    if c:
-        c.disconnect()
+    await _teardown()
     _state["client"] = None
     if _server is not None:
         _server.should_exit = True
     elif _serving_stdio:
         asyncio.get_running_loop().call_later(0.5, sys.exit, 0)
+    else:
+        # Started as `uvicorn dreame_mcp.server:app`: there is no server object
+        # here to stop, so ask the process the way Ctrl+C does.
+        asyncio.get_running_loop().call_later(0.5, signal.raise_signal, signal.SIGINT)
     return {"success": True, "message": "Dreame MCP shutting down"}
 
 
@@ -360,13 +424,11 @@ async def show_dreame_status_app() -> ToolResult:
         ("Battery", f"{st.battery}%"),
         ("Charging", "YES" if st.is_charging else "NO"),
         ("Cleaning", "ACTIVE" if st.is_cleaning else "IDLE"),
-        ("Fan speed", str(st.fan_speed)),
+        ("Suction", str(st.fan_speed)),
+        ("This clean", f"{st.cleaned_area:g} m2 in {st.cleaning_time // 60} min"),
+        ("Robot error", st.robot_error or "none"),
     ]
-    content = (
-        f"## Dreame Robot Status\n- State: {st.state}\n- Battery: {st.battery}%\n"
-        f"- Charging: {'YES' if st.is_charging else 'NO'}\n"
-        f"- Cleaning: {'ACTIVE' if st.is_cleaning else 'IDLE'}\n- Fan speed: {st.fan_speed}"
-    )
+    content = "## Dreame Robot Status\n" + "\n".join(f"- {label}: {value}" for label, value in rows)
     return ToolResult(
         content=content,
         structured_content=_status_card("Live status", rows),
@@ -378,14 +440,9 @@ def dreame_quick_start() -> str:
     """Setup and connect instructions for Dreame D20 Pro Plus."""
     return """You are helping set up the Dreame D20 Pro Plus MCP server.
 
-This server uses the DreameHome cloud API — no local token required.
+This server uses the DreameHome cloud API - no local token required.
 
-1. Set environment variables:
-   # Local (Fastest, Circumvention)
-   DREAME_IP=192.168.0.178
-   DREAME_TOKEN=your_token
-
-   # Cloud (Maps/Global)
+1. Set these in .env (the same login as the DreameHome app):
    DREAME_USER=your@email.com
    DREAME_PASSWORD=yourpassword
    DREAME_COUNTRY=eu
@@ -394,22 +451,22 @@ This server uses the DreameHome cloud API — no local token required.
 
 2. Start server: uv run python -m dreame_mcp --mode dual --port 10894
 3. Open dashboard: http://localhost:10895
-4. MCP client: dreame_tool(operation='status') then dreame_tool(operation='start_clean')
+4. MCP client: connect to http://localhost:10894/mcp, then dreame_tool(operation='status')
 5. Agentic: dreame_agentic_workflow(goal='clean the living room then return to dock')"""
 
 
 @mcp.prompt
 def dreame_diagnostics() -> str:
     """Diagnostic checklist for Dreame D20 Pro Plus."""
-    return """Run a quick diagnostic:
+    return """Run a quick diagnostic. These steps only read; none of them moves the robot:
 
-1. GET /api/v1/health — check connected: true, DID present
-2. dreame_tool(operation='status') — battery and state
-3. dreame_tool(operation='start_clean') — confirmed working
-4. dreame_tool(operation='go_home') — Return to dock
-5. dreame_tool(operation='map') — LIDAR map retrieval
-6. dreame_help(category='connection') — ENV reference
-7. Dashboard: http://localhost:10895"""
+1. GET /api/v1/health - connected: true, DID present, otherwise cloud_error says why
+2. dreame_tool(operation='status') - battery, state and any error the robot reports
+3. dreame_tool(operation='map') - LIDAR map retrieval
+4. dreame_help(category='connection') - ENV reference
+5. Dashboard: http://localhost:10895
+
+Send start_clean, pause, stop or go_home only when the user asks for it."""
 
 
 # ---------------------------------------------------------------------------
@@ -467,41 +524,22 @@ def _control_status(client) -> dict:
         out["unconfigured"] = not _state.get("configured", False)
         out["offline"] = bool(_state.get("configured", False))
         return out
-    local_ok = client.local_miot_ready()
-    cloud_ok = bool(getattr(client, "cloud_error", None) is None and client._username)
-    if local_ok:
+    if client.local_miot_ready():
         return {"available": True, "path": "local (UDP miio)"}
-    if cloud_ok and client.connected:
+    if client.cloud_ready():
         return {"available": True, "path": "cloud (DreameHome)"}
-    reasons = []
-    if not local_ok and client._ip:
-        reasons.append(
-            "local path down: robot did not answer UDP miio at "
-            f"{client._ip}:54321 — check the robot is powered on, on Wi-Fi, "
-            "and its IP (run `just check-discovery`)."
-        )
-    if client._username and getattr(client, "cloud_error", None):
-        reasons.append(str(client.cloud_error))
-    if not reasons:
-        reasons.append("no control path configured (set DREAME_IP or DREAME_USER/DREAME_PASSWORD)")
-    return {"available": False, "reason": " | ".join(reasons)}
+    return {"available": False, "reason": client.cloud_error or "the connection dropped; reconnecting"}
 
 
 @app.get("/api/capabilities")
 async def capabilities():
     """Industrial capability discovery for fleet managers."""
     return {
-        "mcp_version": "3.2.0",
+        "mcp_version": fastmcp_version,
         "capabilities": {
-            "tools": [
-                "dreame_tool",
-                "dreame_help",
-                "dreame_agentic_workflow",
-                "dreame_shutdown",
-                "show_dreame_status_app",
-            ],
-            "prompts": ["dreame_quick_start", "dreame_diagnostics"],
-            "resources": ["dreame://status"],
+            "tools": [t.name for t in await mcp.list_tools()],
+            "prompts": [p.name for p in await mcp.list_prompts()],
+            "resources": [str(r.uri) for r in await mcp.list_resources()],
             "features": {
                 "sampling": True,
                 "agentic_workflow": True,
@@ -510,6 +548,7 @@ async def capabilities():
             },
         },
         "endpoints": {
+            "mcp": MCP_PATH,
             "health": "/api/v1/health",
             "status": "/api/v1/status",
             "map": "/api/v1/map",
@@ -565,7 +604,7 @@ def _file_env() -> dict[str, str]:
     return values
 
 
-@app.post("/api/v1/connection/test")
+@app.post("/api/v1/connection/test", dependencies=[Depends(app_pages_only)])
 async def api_connection_test(payload: dict):
     """Dry-run: try the given (or currently stored) settings WITHOUT saving.
 
@@ -599,22 +638,30 @@ async def api_connection_test(payload: dict):
     )
     try:
         ok = await probe.connect()
+        mode = _mode(probe)  # disconnect() below closes the paths it looks at
     finally:
         try:
             probe.disconnect()
         except Exception:
             pass
     if ok:
-        return {"success": True, "mode": _mode(probe), "did": probe._did}
+        return {"success": True, "mode": mode, "did": probe._did}
     reasons = []
-    if probe._ip:
-        reasons.append(f"no miio answer at {probe._ip}:54321")
     if probe.cloud_error:
         reasons.append(str(probe.cloud_error))
+    if probe._ip:
+        reasons.append(f"no miio answer at {probe._ip}:54321")
     return {"success": False, "error": " | ".join(reasons) or "connect failed", "did": probe._did}
 
 
-@app.post("/api/v1/connection")
+@app.post("/api/v1/connection/reconnect", dependencies=[Depends(app_pages_only)])
+async def api_connection_reconnect():
+    """Read .env again and connect. Use after editing .env by hand."""
+    await _establish(client_from_env(reload=True))
+    return _connection_info()
+
+
+@app.post("/api/v1/connection", dependencies=[Depends(app_pages_only)])
 async def api_connection_update(payload: dict):
     """Update connection settings (DREAME_IP/USER/PASSWORD/COUNTRY) and reconnect.
 
@@ -645,12 +692,6 @@ async def api_connection_update(payload: dict):
         raise HTTPException(status_code=500, detail=f"Could not write .env: {e}") from e
     for env_key, value in updates.items():
         os.environ[env_key] = value
-    old = _state.get("client")
-    if old:
-        try:
-            old.disconnect()
-        except Exception:
-            pass
     logger.info("Connection settings updated (%s) — reconnecting", sorted(updates))
     await _establish(client_from_env())
     info = _connection_info()
@@ -697,76 +738,52 @@ async def api_map_png():
     )
 
 
+async def _fetch_grid() -> dict:
+    """The robot's own occupancy grid, for the ROS2 pair below."""
+    out = await fetch_map_data(_state.get("client"), include_grid=True)
+    if not out.get("success"):
+        raise HTTPException(status_code=502, detail=out.get("error", "Map unavailable"))
+    if not out.get("grid"):
+        raise HTTPException(status_code=502, detail=f"Map could not be decoded: {out.get('render_error')}")
+    return out["grid"]
+
+
 @app.get("/api/v1/map/pgm")
 async def api_map_pgm():
     """Export map as PGM — ROS2 nav2_map_server standard format.
 
-    This is the raw occupancy grid image. Use with /api/v1/map/yaml for
-    a complete ROS2 map_server compatible map pair.
-
-    Note: Requires Tasshack map manager to decode rooms/grid. If decode
-    fails, returns 404 — use /api/v1/map for raw_b64 fallback.
+    One pixel per map cell: walls black, floor white, unknown gray. Use with
+    /api/v1/map/yaml for a complete ROS2 map_server compatible map pair.
     """
     from fastapi.responses import Response
 
     from .map_export import occupancy_to_pgm
 
-    client = _state.get("client")
-    out = await fetch_map_data(client)
-    if not out.get("success"):
-        raise HTTPException(status_code=502, detail=out.get("error", "Map unavailable"))
-
-    # If we have rendered image, convert PNG → grayscale → PGM.
-    # For now, use the rendered PNG dimensions if available.
-    png_bytes = None
-    if "image" in out:
-        try:
-            import base64
-
-            from PIL import Image
-
-            png_bytes = base64.b64decode(out["image"])
-            img = Image.open(__import__("io").BytesIO(png_bytes)).convert("L")
-            w, h = img.size
-            # Convert to OccupancyGrid convention: white(255)=free(0), black(0)=occupied(100)
-            pixels = list(img.getdata())  # type: ignore[arg-type]
-            occupancy = []
-            for p in pixels:
-                if p > 250:
-                    occupancy.append(0)  # free
-                elif p < 10:
-                    occupancy.append(100)  # occupied
-                else:
-                    occupancy.append(-1)  # unknown
-            pgm = occupancy_to_pgm(occupancy, w, h)
-            return Response(
-                content=pgm,
-                media_type="application/octet-stream",
-                headers={
-                    "Content-Disposition": "attachment; filename=dreame_map.pgm",
-                },
-            )
-        except Exception as e:
-            logger.debug("PGM export path failed: %s", e)
-
-    raise HTTPException(status_code=404, detail="Cannot export PGM: map rendering unavailable")
+    grid = await _fetch_grid()
+    return Response(
+        content=occupancy_to_pgm(grid["data"], grid["width"], grid["height"]),
+        media_type="application/octet-stream",
+        headers={
+            "Content-Disposition": "attachment; filename=dreame_map.pgm",
+        },
+    )
 
 
 @app.get("/api/v1/map/yaml")
 async def api_map_yaml():
     """Export map YAML metadata — ROS2 nav2_map_server companion to PGM.
 
-    Returns the YAML file that nav2_map_server loads alongside the PGM.
-    Default resolution: 0.05 m/pixel (standard for indoor SLAM).
+    Resolution and origin come from the robot's map, in meters.
     """
     from fastapi.responses import Response
 
     from .map_export import occupancy_to_yaml
 
+    grid = await _fetch_grid()
     yaml_str = occupancy_to_yaml(
         image_filename="dreame_map.pgm",
-        resolution=0.05,
-        origin=(0.0, 0.0, 0.0),
+        resolution=grid["resolution"],
+        origin=grid["origin"],
     )
     return Response(
         content=yaml_str,
@@ -795,30 +812,26 @@ async def api_diagnostics():
     import platform
 
     client = _state.get("client")
+    connected = client is not None and client.connected
+    tools = await mcp.list_tools()
     return {
         "status": "ok",
         "server": "dreame-mcp",
-        "version": "0.2.0",
-        "uptime_seconds": 0,
-        "tool_count": 5,
-        "tools": [
-            {"name": "dreame_tool"},
-            {"name": "dreame_help"},
-            {"name": "dreame_agentic_workflow"},
-            {"name": "dreame_shutdown"},
-            {"name": "show_dreame_status_app"},
-        ],
+        "version": version("dreame-mcp"),
+        "uptime_seconds": round(time.monotonic() - _started),
+        "tool_count": len(tools),
+        "tools": [{"name": t.name} for t in tools],
         "system": {
             "platform": platform.system(),
             "python": platform.python_version(),
-            "connected": client is not None and client.connected,
+            "connected": connected,
             "mode": _mode(client),
         },
-        "errors": [],
+        "errors": [] if connected else offline_reasons(),
     }
 
 
-@app.post("/api/v1/shutdown")
+@app.post("/api/v1/shutdown", dependencies=[Depends(app_pages_only)])
 async def api_shutdown():
     """Graceful shutdown of the server (used by the MCP shutdown tool)."""
     out = await dreame_shutdown()
@@ -857,6 +870,32 @@ async def llm_providers():
     return {"providers": [{"name": "ollama", "models": models}]}
 
 
+async def _ollama_generate(model: str, prompt: str, system: str) -> str:
+    async with httpx.AsyncClient(timeout=120) as c:
+        r = await c.post(
+            f"{OLLAMA_BASE}/api/generate",
+            json={"model": model, "prompt": prompt, "system": system, "stream": False},
+        )
+        r.raise_for_status()
+        return r.json().get("response", "")
+
+
+async def _chat_system_prompt(style: str) -> str:
+    """The chosen style plus the facts, so the model has no need to invent them."""
+    manual = Path(__file__).parent / "skills" / "dreame-operator" / "SKILL.md"
+    status = _format_status_md(await fetch_status_data(_state.get("client")))
+    return "\n\n".join(
+        [
+            style,
+            "You answer questions about the user's Dreame robot vacuum. You can only talk: you cannot run "
+            "tools or control the robot from this chat. For actions, point to the Controls page. "
+            "If something is not stated below, say that you do not know it.",
+            f"Live status, read just now:\n{status}",
+            f"Manual of this app:\n{manual.read_text(encoding='utf-8')}",
+        ]
+    )
+
+
 @app.post("/api/llm/chat")
 async def llm_chat(body: dict):
     prompt = body.get("prompt", "")
@@ -864,16 +903,19 @@ async def llm_chat(body: dict):
     if not prompt:
         return {"error": "Missing prompt"}
     try:
-        async with httpx.AsyncClient(timeout=120) as c:
-            r = await c.post(
-                f"{OLLAMA_BASE}/api/generate",
-                json={"model": model, "prompt": prompt, "stream": False},
-            )
-            r.raise_for_status()
-            data = r.json()
-            return {"response": data.get("response", "")}
+        system = await _chat_system_prompt(body.get("system") or "")
+        return {"response": await _ollama_generate(model, prompt, system)}
     except Exception as e:
-        return {"error": str(e)}
+        return {"error": str(e) or type(e).__name__}
+
+
+# ---------------------------------------------------------------------------
+# MCP over HTTP. Mounted last: a mount at "/" takes every path not matched above.
+# ---------------------------------------------------------------------------
+
+MCP_PATH = "/mcp"
+mcp_app = mcp.http_app(path=MCP_PATH, host_origin_protection="auto", allowed_origins=list(APP_ORIGINS))
+app.mount("/", mcp_app)
 
 
 # ---------------------------------------------------------------------------
@@ -887,22 +929,14 @@ _serving_stdio = False
 
 
 async def _run_stdio() -> None:
-    """Serve MCP over stdio, running the startup sequence the HTTP path gets
-    from the FastAPI lifespan.
-
-    `mcp` is built with FastMCP.from_fastapi(app), which only runs the app's
-    lifespan when an ASGI server serves it. In --mode stdio uvicorn never
-    starts, so nothing calls _establish(), _state stays unconfigured and every
-    tool reports "Not configured" however good the credentials are. Connect
-    here instead, and disconnect on the way out.
+    """Serve MCP over stdio. No ASGI server runs the FastAPI lifespan here, so
+    this connects to the robot itself; without it every tool reports "Not
+    configured" however good the credentials are.
     """
     global _serving_stdio
-    await _establish(client_from_env())
-    _serving_stdio = True
-    try:
+    async with _robot_connection():
+        _serving_stdio = True
         await mcp.run_stdio_async()
-    finally:
-        await _teardown()
 
 
 def main():

@@ -83,7 +83,7 @@ async def dreame_tool(
             data = await fetch_status_data(client)
             if data.get("success"):
                 return f"### Battery: {data.get('battery')}%"
-            return "### Battery: Unknown"
+            return f"### Battery: unknown\n\n**Error:** {data.get('error')}"
 
         if op == "map":
             data = await fetch_map_data(client)
@@ -124,16 +124,21 @@ def offline_reasons() -> list[str]:
         ]
     conn = _state.get("connection", {}) or {}
     reasons: list[str] = []
+    if conn.get("cloud_error"):
+        reasons.append(f"cloud path down: {conn['cloud_error']}")
     if conn.get("ip"):
         reasons.append(
             f"local path down: no miio answer at {conn['ip']}:54321 "
-            "(robot off Wi-Fi, powered off, or IP changed — check the router)"
+            "(normal for recent firmware, which only talks to the cloud)"
         )
-    if conn.get("cloud_error"):
-        reasons.append(f"cloud path down: {conn['cloud_error']}")
     if not reasons:
         reasons.append("no control path configured (set DREAME_IP or DREAME_USER/DREAME_PASSWORD)")
     return reasons
+
+
+def _no_client_error() -> str:
+    lead = "Not connected to the robot. " if _state.get("configured", False) else "Not configured. "
+    return lead + " | ".join(offline_reasons())
 
 
 async def fetch_status_data(client) -> dict:
@@ -141,8 +146,7 @@ async def fetch_status_data(client) -> dict:
         conn = _state.get("connection", {}) or {}
         return {
             "success": False,
-            "error": ("Not configured. " if not _state.get("configured", False) else "Robot offline. ")
-            + " | ".join(offline_reasons()),
+            "error": _no_client_error(),
             "unconfigured": not _state.get("configured", False),
             "offline": bool(_state.get("configured", False)),
             "ip": conn.get("ip"),
@@ -161,19 +165,20 @@ async def fetch_status_data(client) -> dict:
         "is_charging": st.is_charging,
         "is_cleaning": st.is_cleaning,
         "fan_speed": st.fan_speed,
+        "robot_error": st.robot_error,
         "timestamp": datetime.now().isoformat(),
     }
 
 
-async def fetch_map_data(client) -> dict:
+async def fetch_map_data(client, include_grid: bool = False) -> dict:
     if client is None:
-        return {"success": False, "error": "Disconnected - set DREAME_IP/TOKEN or DREAME_USER/PASSWORD."}
-    return await client.get_map()
+        return {"success": False, "error": _no_client_error()}
+    return await client.get_map(include_grid=True) if include_grid else await client.get_map()
 
 
 async def execute_control_data(client, cmd: str) -> dict:
     if client is None:
-        return {"success": False, "error": "No client - check environment variables."}
+        return {"success": False, "error": _no_client_error()}
     return await client.control(cmd)
 
 
@@ -190,9 +195,10 @@ def _format_status_md(data: dict) -> str:
     lines = [
         "## Dreame Robot Status",
         f"- **State:** {str(data.get('state', 'unknown')).capitalize()}",
+        f"- **Robot Error:** {data.get('robot_error') or 'none'}",
         f"- **Battery:** {data.get('battery', 0)}%",
         f"- **Cleaned Area:** {data.get('cleaned_area', 0)} m2",
-        f"- **Cleaning Time:** {data.get('cleaning_time', 0) // 60}m {data.get('cleaning_time', 0) % 60}s",
+        f"- **Cleaning Time:** {data.get('cleaning_time', 0) // 60} min",
         f"- **Charging:** {'[YES]' if data.get('is_charging') else '[NO]'}",
         f"- **Cleaning:** {'[ACTIVE]' if data.get('is_cleaning') else '[IDLE]'}",
         f"- **Fan Speed:** {data.get('fan_speed', '0')}",
@@ -203,16 +209,16 @@ def _format_status_md(data: dict) -> str:
 def _format_map_md(data: dict) -> str:
     if not data.get("success"):
         error_msg = data.get("error", "Unknown error")
-        return (
-            f"### [MAP ERROR] Map Retrieval Failed\n\n**Error:** {error_msg}\n\n"
-            "> [!TIP]\n> Ensure the robot has completed its first mapping run."
-        )
+        return f"### [MAP ERROR] Map Retrieval Failed\n\n**Error:** {error_msg}"
 
     lines = [
         "## LIDAR Map Summary",
         f"- **Object Name:** `{data.get('object_name', 'None')}`",
         f"- **Raw Size:** {data.get('raw_bytes', 0) / 1024:.1f} KB",
     ]
+
+    if data.get("captured_at"):
+        lines.append(f"- **Captured by the robot at:** {data['captured_at']}")
 
     md = data.get("map_data")
     if isinstance(md, dict):
