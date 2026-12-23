@@ -1,5 +1,7 @@
 # Map data and fleet robotics (yahboom-mcp, robotics-mcp)
 
+New to the map? Start with [LIDAR and mapping](LIDAR_AND_MAPPING.md), which explains it without code.
+
 This document describes how **floor map / LIDAR-related data** is obtained in dreame-mcp and how other automation stacks can consume it **without miIO**.
 
 ## End-to-end pipeline (current implementation)

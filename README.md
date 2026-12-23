@@ -166,6 +166,8 @@ The **Map** page at `http://localhost:10895` shows the floor plan, the robot and
 
 **Map data does not require miIO** on this server: it uses DreameHome cloud + the Tasshack ref at `DREAME_REF_PATH`. Local miIO is optional and often unavailable on DreameHome-only firmware.
 
+How the laser and the map work, and how to read the map: **[docs/LIDAR_AND_MAPPING.md](docs/LIDAR_AND_MAPPING.md)**.
+
 See **[docs/MAP_AND_ROBOTICS.md](docs/MAP_AND_ROBOTICS.md)** for fleet integration, the JSON contract, and operations.
 
 <details>

@@ -10,7 +10,7 @@ No local token or miio required — all communication goes via the DreameHome cl
 ## Device facts
 - Model: dreame.vacuum.r2566a
 - DID: 2045852486
-- Navigation: LDS LiDAR (Pathfinder)
+- Navigation: LDS LiDAR (Pathfinder). How it maps and how to read the map: `docs/LIDAR_AND_MAPPING.md`
 - Suction: 13,000 Pa Vormax
 - Brush: HyperStream DuoBrush (anti-tangle, no hair wrapping)
 - Mop: plate mop, 350ml water tank, 32 moisture levels

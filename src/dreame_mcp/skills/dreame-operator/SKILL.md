@@ -41,6 +41,25 @@ Gracefully disconnects the client and stops the server.
 - `DREAME_MCP_PORT` — backend port (default 10894)
 - `DREAME_REF_PATH` — path to the Tasshack dreame-vacuum reference clone
 
+## LIDAR and mapping
+
+- The turret on top holds a spinning laser that measures distances all around.
+- It sees one flat slice about 10 cm above the floor. It misses cables, socks and other low things.
+- It works in the dark. Glass, mirrors and very dark surfaces can confuse it.
+- The robot builds the map and finds its own position on it at the same time (SLAM).
+- The map is a grid of 5 x 5 cm cells: floor, wall or unknown.
+- The map comes through the DreameHome cloud. A moving robot is asked for a new map each time;
+  a robot at rest returns its last one.
+- To see the map, open the LIDAR Map page of the webapp.
+- On the picture: gray is wall, colored areas are rooms, the dark round marker is the robot, green
+  is the dock, the line is the trail, white is unknown.
+- Positions are in millimeters, x to the right, y up. The zero point is not the dock.
+- Only "Room 1" on the map means it has not been divided into rooms yet.
+- To add a no-go zone, a no-mop zone or a virtual wall, use the DreameHome app on the phone. The
+  webapp only shows them; its LIDAR Map page cannot be edited.
+- To divide or name rooms, or to keep maps of several floors, use the DreameHome app on the phone.
+- For a good map: open all doors, let the first run finish, do not move the dock, keep the turret clean.
+
 ## Background: robot vacuums and their makers (as of December 2026)
 
 History:

@@ -27,6 +27,7 @@ All notable changes to dreame-mcp are documented here.
 - **Chat** receives the live status, the manual and the selected personality. If Ollama
   cannot run a model, the chat shows Ollama's reason (such as "out of memory"). It starts
   on `llama3.2:3b` instead of the first model in the list; only a model you pick is saved.
+  The live status stands after the manual, where small models do not lose it.
 - **Diagnostics** report the real tools, uptime, version and errors.
 - **Requests from other web sites** can no longer shut the server down or change its
   connection.
@@ -40,6 +41,8 @@ All notable changes to dreame-mcp are documented here.
 ### Documentation
 - The `dreame-operator` skill, which the chat reads, covers the history of robot vacuums,
   the main makers and which brands are rebadged.
+- New: `docs/LIDAR_AND_MAPPING.md`, a "Lidar & mapping" tab on the Help page, and the same facts
+  in the skill and in `dreame_help(category="map")`.
 - README reordered: features with status, quick start, then details in fold-out sections.
 - Removed claims about a stub mode, recipes that do not exist (`just web`, `just kill-all`)
   and an `MCP_TRANSPORT` setting. The stdio start command is `python -m dreame_mcp --mode stdio`.

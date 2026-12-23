@@ -6,6 +6,7 @@ import {
   Link2,
   Package,
   Play,
+  ScanLine,
   Wifi,
   Wrench,
 } from "lucide-react";
@@ -17,6 +18,7 @@ const tabs = [
   { id: "mcp", label: "MCP Server", icon: Wrench },
   { id: "connection", label: "Connection", icon: Wifi },
   { id: "connection-methods", label: "Connection methods", icon: Link2 },
+  { id: "mapping", label: "Lidar & mapping", icon: ScanLine },
   { id: "map-api", label: "Map API", icon: FileJson },
   { id: "trouble", label: "Troubleshoot", icon: AlertTriangle },
 ];
@@ -82,7 +84,7 @@ export default function Help() {
                 ["Mop", "Plate mop, 350ml tank, 32 levels"],
                 ["Auto-empty", "5L bag, ~150 days"],
                 ["Side brush", "Extendable, edge sensors"],
-                ["Obstacle avoidance", "3D structured light"],
+                ["Obstacle sensor", "Front laser, exact type unclear"],
                 ["App", "DreameHome (Alibaba Cloud, EU)"],
               ].map(([k, v]) => (
                 <div key={k} className="flex flex-col gap-0.5">
@@ -375,6 +377,70 @@ export default function Help() {
                 </div>
               ))}
             </div>
+          </>
+        )}
+
+        {tab === "mapping" && (
+          <>
+            <h3 className="text-slate-200 font-bold text-base">
+              Lidar &amp; mapping
+            </h3>
+            <div className="space-y-4">
+              {[
+                {
+                  title: "How the robot sees",
+                  points: [
+                    "The turret on top holds a spinning laser that measures distances all around. It works in the dark.",
+                    "It sees one flat slice, roughly 10 cm above the floor. Cables, socks and other low things are missed.",
+                    "Glass, mirrors and very dark surfaces can confuse it.",
+                  ],
+                },
+                {
+                  title: "How it builds the map",
+                  points: [
+                    "The robot compares each scan with the ones before, so it learns where the walls are and where it is itself (SLAM).",
+                    "The map is a grid of 5 x 5 cm cells: floor, wall or unknown.",
+                    "It reaches this app through the DreameHome cloud. A moving robot is asked for a new map each time; at rest it returns its last one.",
+                  ],
+                },
+                {
+                  title: "Reading the picture",
+                  points: [
+                    "Gray outline: walls. Colored areas: rooms. White: unknown.",
+                    "Dark round marker: the robot. Green marker: the dock. Line: the trail.",
+                    'Only "Room 1"? The map has not been divided yet. Do that in the DreameHome app.',
+                  ],
+                },
+                {
+                  title: "In the DreameHome app, not here",
+                  points: [
+                    "Divide and name rooms, draw no-go zones and virtual walls, keep maps of several floors, clean a single room.",
+                  ],
+                },
+                {
+                  title: "Tips for a good map",
+                  points: [
+                    "Open all doors, pick up cables and let the first run finish.",
+                    "Leave the dock where it is and keep the turret clean.",
+                  ],
+                },
+              ].map(({ title, points }) => (
+                <div
+                  key={title}
+                  className="border border-white/5 rounded-xl p-4 space-y-1.5"
+                >
+                  <p className="text-slate-300 font-semibold">{title}</p>
+                  <ul className="list-disc list-inside space-y-1 text-slate-400 text-xs leading-relaxed">
+                    {points.map((point) => (
+                      <li key={point}>{point}</li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            <p className="text-slate-500 text-xs">
+              More, with coordinates: <Code>docs/LIDAR_AND_MAPPING.md</Code>
+            </p>
           </>
         )}
 

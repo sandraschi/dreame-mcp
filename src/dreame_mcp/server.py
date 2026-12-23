@@ -291,7 +291,11 @@ _MUTATING = {}
 
 _HELP_CATEGORIES = {
     "status": "Robot status (battery, state, area). dreame_tool(operation='status').",
-    "map": "LIDAR map image + room data. dreame_tool(operation='map').",
+    "map": "LIDAR map: rooms, robot position, trail, restricted zones. dreame_tool(operation='map'). "
+    "The laser on top measures distances all around; the robot builds a grid of 5 cm cells from them. "
+    "Positions are in millimeters, x to the right and y up. A moving robot is asked for a new map, "
+    "a robot at rest returns its last one. The picture is on the LIDAR Map page or at /api/v1/map/png. "
+    "Rooms and no-go zones are edited in the DreameHome app, not here.",
     "control": "start_clean, stop, pause, go_home, find_robot. Sent through the Dreame cloud, "
     "or directly when the robot answers on the home network.",
     "connection": "Set DREAME_USER/DREAME_PASSWORD (the DreameHome app login) in .env. "
@@ -891,12 +895,14 @@ async def _chat_system_prompt(style: str) -> str:
     status = _format_status_md(await fetch_status_data(_state.get("client")))
     return "\n\n".join(
         [
-            style,
-            "You answer questions about the user's Dreame robot vacuum. You can only talk: you cannot run "
-            "tools or control the robot from this chat. For actions, point to the Controls page. "
-            "If something is not stated below, say that you do not know it.",
-            f"Live status, read just now:\n{status}",
             f"Manual of this app:\n{manual.read_text(encoding='utf-8')}",
+            # Last, because small models lose what stands before the long manual.
+            f"Live status of the robot, read just now:\n{status}",
+            "You answer questions about the user's Dreame robot vacuum from the manual and the live status "
+            "above. Asked about 'you', answer for the robot. If neither states the answer, say that you do "
+            "not know it. You can only talk: you cannot run tools or control the robot. When asked to start, "
+            "stop, pause, dock or find the robot, say that the buttons are on the Controls page.",
+            style,
         ]
     )
 
