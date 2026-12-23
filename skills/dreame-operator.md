@@ -26,7 +26,7 @@ No local token or miio required — all communication goes via the DreameHome cl
   - `start_clean` — start full clean ✅ confirmed
   - `stop` — stop cleaning
   - `pause` — pause cleaning
-  - `go_home` - return to dock (uses the action ID of the Tasshack reference; not re-tested on the robot since it was corrected)
+  - `go_home` - return to dock (confirmed on the robot 2026-12-23)
   - `find_robot` — play locator sound
 
 - **dreame_help(category, topic)** — Drill-down help:
@@ -51,6 +51,6 @@ No local token or miio required — all communication goes via the DreameHome cl
    returned instead of a rendered PNG.
 
 ## Known issues
-- `go_home`: the action ID was corrected to the reference value (3,1), but docking has not been re-tested
+- `go_home`: fixed, the action ID is (3,1); docking confirmed on the robot 2026-12-23
 - Map decode/render: signed-URL + Tasshack decoder path verified for r2566a; if only `raw_b64` appears, check `render_error` and Python deps
 - Auth key not persisted — server re-auths on every restart (adds ~3s to startup)

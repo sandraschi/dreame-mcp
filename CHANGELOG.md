@@ -33,10 +33,14 @@ All notable changes to dreame-mcp are documented here.
 - The unused Mission Control page with invented battery and brush values, and the map
   overlay that was drawn in the wrong place over an already annotated picture.
 
+### Checked on the robot
+- Status, live map, `pause`, resume, `stop` and `go_home` (it stopped, drove to the dock
+  and charged). `find_robot` was accepted.
+
 ### Known gaps
 - Not implemented: suction and water settings, room and zone cleaning, auto-empty,
   consumables, cleaning history.
-- `stop` and `go_home` were not re-tested on the robot.
+- Chat with a real model and a reconnect after a real outage were not tested.
 
 ## [Unreleased] - 2026-09-06 (honest status)
 

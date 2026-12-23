@@ -48,7 +48,7 @@ It serves as a **map source** for other fleet tools (yahboom-mcp, robotics-mcp) 
 - [x] Fleet integration (starts/, FLEET_INDEX, WEBAPP_PORTS, project docs)
 
 ### 3.2 Should have (v0.3)
-- [ ] Verify and fix `go_home` action mapping against actual device firmware
+- [x] Verify and fix `go_home` action mapping against actual device firmware
 - [x] Verify `pause`, `find_robot` action mappings
 - [ ] Map polling / push updates via MQTT (currently optional/non-fatal)
 - [ ] Auth token persistence — save `DREAME_AUTH_KEY` after login so restarts don't re-auth
@@ -131,8 +131,8 @@ Stable integration surface for **robotics-mcp**, **yahboom-mcp**, and other cons
 |--------|------|------|--------|
 | start_clean (START) | 2 | 1 | ✅ confirmed |
 | pause (PAUSE) | 2 | 2 | ✅ confirmed 2026-12-23 |
-| go_home (CHARGE) | 3 | 1 | ✅ fixed — was wrong (2,4) |
-| stop (STOP) | 4 | 2 | untested |
+| go_home (CHARGE) | 3 | 1 | ✅ confirmed 2026-12-23 (was wrong: 2,4) |
+| stop (STOP) | 4 | 2 | ✅ confirmed 2026-12-23 |
 | find_robot (LOCATE) | 7 | 1 | ✅ accepted by the robot 2026-12-23 |
 
 ## 7. What robot vacuums at this level do NOT expose
@@ -155,7 +155,7 @@ For reference — common questions:
 
 | Issue | Severity | Status |
 |-------|----------|--------|
-| go_home reliability | Medium | Verify on firmware; PRD action table uses Tasshack (3,1) for CHARGE |
+| go_home reliability | Medium | Resolved: (3,1) docked the robot on 2026-12-23 |
 | py-mini-racer Windows install | Low | Optional dep — map works without it (raw_b64) |
 | MQTT occasionally fails to connect | Low | Non-fatal, polling works |
 | Map decode untested against r2566a | Low | r2566a: signed-URL + decoder/renderer path confirmed in the field (2026) |
