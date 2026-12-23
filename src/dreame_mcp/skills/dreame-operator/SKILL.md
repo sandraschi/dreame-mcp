@@ -30,14 +30,14 @@ Gracefully disconnects the client and stops the server.
 1. Start with `dreame_tool(operation='status')` to verify connectivity before control ops.
 2. Use `dreame_agentic_workflow` for compound goals; use `dreame_tool` directly for single commands.
 3. `map` may take up to 60s on slow cloud links — the server serializes map fetches.
-4. Control commands execute through the cloud when no local IP is set; hybrid mode
-   (DREAME_IP + DREAME_USER/PASSWORD) gives fast local control plus cloud maps.
+4. Control commands go through the cloud unless the robot answered on the home network at connect
+   (current D20 Pro Plus firmware does not).
 
 ## Configuration
 
 - `DREAME_USER` / `DREAME_PASSWORD` / `DREAME_COUNTRY` — DreameHome cloud credentials (required for maps)
 - `DREAME_DID` — optional device id (auto-discovered when a single device)
-- `DREAME_IP` / `DREAME_TOKEN` — optional local miio (null-token trick when token blank)
+- `DREAME_IP` / `DREAME_TOKEN` - optional local miio (null-token trick when token blank; current D20 Pro Plus firmware does not answer on the LAN)
 - `DREAME_MCP_PORT` — backend port (default 10894)
 - `DREAME_REF_PATH` — path to the Tasshack dreame-vacuum reference clone
 
