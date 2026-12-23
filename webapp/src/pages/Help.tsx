@@ -112,8 +112,10 @@ export default function Help() {
                 </div>
               </li>
               <li>
-                Credentials are pre-set in <Code>webapp\start.ps1</Code>. Change
-                the password after first run.
+                Enter the DreameHome app login on the{" "}
+                <strong className="text-slate-300">Settings</strong> page, or as{" "}
+                <Code>DREAME_USER</Code> and <Code>DREAME_PASSWORD</Code> in{" "}
+                <Code>.env</Code>.
               </li>
               <li>
                 Launch: <Code>mcp-central-docs\starts\dreame-start.bat</Code>
@@ -165,14 +167,14 @@ export default function Help() {
           <>
             <h3 className="text-slate-200 font-bold text-base">MCP Server</h3>
             <p>
-              Connect your MCP client (Claude Desktop, Cursor) to the SSE
-              endpoint:
+              Connect your MCP client (Claude Code, Cursor) to the streamable
+              HTTP endpoint:
             </p>
             <pre className="bg-black/40 border border-white/10 rounded-xl p-3 text-xs text-slate-300 font-mono overflow-x-auto">{`{
   "mcpServers": {
     "dreame": {
-      "url": "http://localhost:10894/sse",
-      "transport": "sse"
+      "type": "http",
+      "url": "http://localhost:10894/mcp"
     }
   }
 }`}</pre>
@@ -180,7 +182,7 @@ export default function Help() {
             <div className="space-y-3 pt-2">
               <div>
                 <p className="text-slate-300 font-semibold mb-1">
-                  dreame(operation)
+                  dreame_tool(operation)
                 </p>
                 <p className="text-slate-500 mb-1">
                   Portmanteau tool. Operations:
@@ -189,10 +191,10 @@ export default function Help() {
                   {[
                     ["status", "Battery, state, area, time"],
                     ["map", "LIDAR map (PNG or raw bytes)"],
-                    ["start_clean", "Start full clean ✅"],
+                    ["start_clean", "Start a clean, or resume a paused one"],
                     ["stop", "Stop cleaning"],
                     ["pause", "Pause cleaning"],
-                    ["go_home", "Return to dock ⚠️"],
+                    ["go_home", "Return to dock"],
                     ["find_robot", "Play locator sound"],
                     ["battery", "Battery % shortcut"],
                   ].map(([op, desc]) => (
@@ -219,7 +221,8 @@ export default function Help() {
                 </p>
                 <p className="text-slate-500">
                   High-level natural language goal — the LLM plans and executes
-                  steps using dreame() calls.
+                  steps with the operations of dreame_tool. Needs a client with
+                  MCP sampling.
                 </p>
                 <p className="text-slate-600 text-xs mt-1">
                   Example: "Check battery. If above 20%, start cleaning."
@@ -254,7 +257,7 @@ export default function Help() {
             <div className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {[
-                  ["Backend port", "10894 (MCP SSE + REST)"],
+                  ["Backend port", "10894 (MCP at /mcp + REST)"],
                   ["Frontend port", "10895 (Vite React)"],
                   ["Cloud", "DreameHome EU (Alibaba Cloud)"],
                   ["Protocol", "HTTPS REST + MQTT push"],
@@ -329,24 +332,20 @@ export default function Help() {
                 },
                 {
                   problem: "Backend shows connected: false",
-                  fix: "Read the mode in GET /api/v1/health first. unconfigured = no credentials in .env (set DREAME_USER / DREAME_PASSWORD or DREAME_IP, then restart). offline = credentials are fine but the robot is unreachable — control.reason and startup_error name the exact cause (local UDP down and/or cloud login error).",
+                  fix: "Read the mode in GET /api/v1/health first. unconfigured = no credentials in .env (set DREAME_USER / DREAME_PASSWORD). offline = the cloud login failed; cloud_error names the cause. The backend retries by itself, except after a rejected password: correct that, then press Reconnect on the Dashboard.",
                 },
                 {
                   problem:
                     "Robot offline in DreameHome app / gone from the router",
-                  fix: "The robot lost Wi-Fi (not a server bug). Check the router's DHCP client list for it, ping its last IP, and run uv run python scripts/discover.py from the repo root — no miio answer anywhere means the bot is off the air, not misconfigured.",
+                  fix: "The robot lost Wi-Fi (not a server bug). Check the router's DHCP client list for it, and ping its last IP. No miio answer (UDP 54321) proves nothing: current firmware never answers there, even while the robot is online.",
                 },
                 {
                   problem: "How to re-pair the robot's Wi-Fi",
-                  fix: "1) Hold the Home button 3-5s until the voice prompt + blinking Wi-Fi light. 2) DreameHome app → + → follow prompts (Bluetooth on, phone within 1-2m; the bot opens a dreame-vacuum-xxxx hotspot to receive credentials). 3) Use the 2.4 GHz network — the robot cannot see 5 GHz. 4) Give it a DHCP reservation in the router, put the new IP in DREAME_IP in .env, restart the backend once.",
+                  fix: "1) Hold the Home button 3-5s until the voice prompt + blinking Wi-Fi light. 2) DreameHome app → + → follow prompts (Bluetooth on, phone within 1-2m; the bot opens a dreame-vacuum-xxxx hotspot to receive credentials). 3) Use the 2.4 GHz network - the robot cannot see 5 GHz.",
                 },
                 {
                   problem: 'Cloud login says "user password not match"',
                   fix: "The password in .env no longer matches the DreameHome account — whatever logs you into the app is the truth, put that exact string in DREAME_PASSWORD. DreameHome allows ~5 attempts, so do not spam restarts while guessing.",
-                },
-                {
-                  problem: "go_home (return to dock) not working",
-                  fix: "Known issue — action ID may be wrong for r2566a firmware. Workaround: use DreameHome app. Fix pending.",
                 },
                 {
                   problem: 'Map shows "Map unavailable"',
@@ -396,7 +395,7 @@ export default function Help() {
               <p>
                 <span className="text-slate-300">Endpoint:</span>{" "}
                 <Code>GET http://localhost:10894/api/v1/map</Code> (same JSON as
-                MCP <Code>dreame(operation='map')</Code>)
+                MCP <Code>dreame_tool(operation='map')</Code> reads)
               </p>
               <p>
                 <span className="text-slate-300">Pattern:</span> one{" "}
@@ -424,13 +423,17 @@ export default function Help() {
               </ul>
               <p>
                 <span className="text-slate-300">Errors:</span> HTTP 502 with{" "}
-                <Code>{'{ "detail": "…" }'}</Code> — check backend logs and{" "}
-                <Code>DREAME_*</Code> env.
+                <Code>{'{ "success": false, "error": "…" }'}</Code>.
               </p>
               <p>
-                <span className="text-slate-300">Webapp override:</span>{" "}
-                <Code>VITE_DREAME_MAP_URL</Code> points the LIDAR page at
-                another absolute URL if needed.
+                <span className="text-slate-300">Age:</span>{" "}
+                <Code>captured_at</Code> is when the robot made this map. While
+                it moves, each request asks it for a new one.
+              </p>
+              <p>
+                <span className="text-slate-300">ROS2:</span>{" "}
+                <Code>/api/v1/map/pgm</Code> and <Code>/api/v1/map/yaml</Code>{" "}
+                form a nav2 map_server pair.
               </p>
             </div>
           </>

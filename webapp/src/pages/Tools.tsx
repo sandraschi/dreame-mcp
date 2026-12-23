@@ -35,7 +35,10 @@ export default function Tools() {
       <div className="flex items-center gap-4">
         <Wrench className="text-amber-400 w-8 h-8" />
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight" data-testid="tools-title">
+          <h1
+            className="text-2xl font-bold text-white tracking-tight"
+            data-testid="tools-title"
+          >
             MCP Tools
           </h1>
           <p className="text-slate-400 text-sm">
@@ -46,21 +49,16 @@ export default function Tools() {
       <div className="rounded-2xl border border-white/10 bg-[#0f0f12]/80 p-5 space-y-4">
         <p className="text-sm text-slate-400">
           Connect your MCP client to{" "}
-          <code className="text-amber-400">http://localhost:10894/sse</code>{" "}
-          (SSE transport).
+          <code className="text-amber-400">http://localhost:10894/mcp</code>{" "}
+          (streamable HTTP transport).
         </p>
         <div>
           <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mb-1">
             Portmanteau
           </p>
           <p className="text-sm text-slate-400">
-            dreame(operation=&quot;status&quot;),
-            dreame(operation=&quot;map&quot;),
-            dreame(operation=&quot;start_clean&quot;),
-            dreame(operation=&quot;stop&quot;),
-            dreame(operation=&quot;go_home&quot;),
-            dreame(operation=&quot;find_robot&quot;),
-            dreame(operation=&quot;battery&quot;)
+            dreame_tool(operation=...) - operations: status, battery, map,
+            start_clean, stop, pause, go_home, find_robot
           </p>
         </div>
         <div>
@@ -69,7 +67,7 @@ export default function Tools() {
           </p>
           <p className="text-sm text-slate-400">
             dreame_help(category=...) — categories: status, map, control,
-            connection
+            connection, agentic
           </p>
         </div>
         <div>
@@ -77,8 +75,9 @@ export default function Tools() {
             Agentic workflow (SEP-1577)
           </p>
           <p className="text-sm text-slate-400">
-            dreame_agentic_workflow(goal=&quot;...&quot;) — LLM plans and runs
-            get_status, get_map, start_clean, stop, go_home, find_robot
+            dreame_agentic_workflow(goal=&quot;...&quot;) - your client&apos;s
+            LLM plans and runs the operations above. The client must support MCP
+            sampling with tools.
           </p>
         </div>
         <div>
@@ -88,8 +87,8 @@ export default function Tools() {
           <Code>{`{
   "mcpServers": {
     "dreame": {
-      "url": "http://localhost:10894/sse",
-      "transport": "sse"
+      "type": "http",
+      "url": "http://localhost:10894/mcp"
     }
   }
 }`}</Code>

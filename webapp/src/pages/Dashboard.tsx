@@ -1,9 +1,12 @@
 import { Activity, AlertCircle, Bot, RefreshCw } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { api, type Health } from "../lib/api";
+import { api, type DreameStatus, type Health } from "../lib/api";
 
 export default function Dashboard() {
   const [health, setHealth] = useState<Health | null>(null);
+  const [robot, setRobot] = useState<DreameStatus | null>(null);
+  const [robotErr, setRobotErr] = useState<string | null>(null);
+  const [reconnecting, setReconnecting] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [backendOk, setBackendOk] = useState<boolean | null>(null);
   const [restarting, setRestarting] = useState(false);
@@ -15,10 +18,32 @@ export default function Dashboard() {
       setBackendOk(true);
       setErr(null);
     } catch (e) {
+      setHealth(null);
+      setRobot(null);
+      setRobotErr(null);
       setBackendOk(false);
       setErr(e instanceof Error ? e.message : "Backend unreachable");
+      return;
+    }
+    try {
+      setRobot(await api.getStatus());
+      setRobotErr(null);
+    } catch (e) {
+      setRobot(null);
+      setRobotErr(e instanceof Error ? e.message : "No answer from the robot");
     }
   }, []);
+
+  const reconnect = useCallback(async () => {
+    setReconnecting(true);
+    try {
+      await api.reconnect();
+    } catch {
+      // refresh() below shows what is wrong
+    }
+    await refresh();
+    setReconnecting(false);
+  }, [refresh]);
 
   useEffect(() => {
     let attempt = 0;
@@ -98,8 +123,8 @@ export default function Dashboard() {
             {backendOk === null
               ? "Connecting..."
               : backendOk
-                ? "Connected"
-                : "Offline"}
+                ? "Backend running"
+                : "Backend offline"}
           </span>
         </div>
       </div>
@@ -147,14 +172,47 @@ export default function Dashboard() {
         >
           <div className="flex items-center gap-3 mb-2">
             <Bot className="w-5 h-5 text-amber-400" />
-            <h2 className="text-sm font-bold text-slate-200">Robot (miio)</h2>
+            <h2 className="text-sm font-bold text-slate-200">Robot</h2>
+            {robotErr && (
+              <button
+                type="button"
+                onClick={reconnect}
+                disabled={reconnecting}
+                data-testid="robot-reconnect"
+                className="ml-auto flex items-center gap-1.5 px-3 py-1 rounded-lg border border-white/10 bg-white/5 text-slate-300 text-xs hover:bg-white/10 disabled:opacity-50"
+              >
+                <RefreshCw
+                  className={`w-3 h-3 ${reconnecting ? "animate-spin" : ""}`}
+                />
+                {reconnecting ? "Reconnecting..." : "Reconnect"}
+              </button>
+            )}
           </div>
-          <p className="text-2xl font-bold text-white">
-            {health?.connected ? "Connected" : "Not configured"}
+          <p className="text-2xl font-bold text-white capitalize">
+            {robot
+              ? robot.state?.replace(/_/g, " ")
+              : robotErr
+                ? health?.mode === "unconfigured"
+                  ? "Not configured"
+                  : "No connection"
+                : "-"}
           </p>
-          <p className="text-sm text-slate-400 mt-1">
-            Set DREAME_IP and DREAME_TOKEN for control
-          </p>
+          {robot && (
+            <p className="text-sm text-slate-400 mt-1">
+              Battery {robot.battery}%{robot.is_charging ? ", charging" : ""} ·{" "}
+              {robot.cleaned_area} m² in{" "}
+              {Math.round((robot.cleaning_time ?? 0) / 60)} min · via{" "}
+              {health?.mode}
+            </p>
+          )}
+          {robot?.robot_error && (
+            <p className="text-sm text-rose-300 mt-1">
+              Robot reports: {robot.robot_error}
+            </p>
+          )}
+          {robotErr && (
+            <p className="text-sm text-amber-300/90 mt-1">{robotErr}</p>
+          )}
         </div>
       </div>
 

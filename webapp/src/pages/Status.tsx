@@ -68,7 +68,10 @@ export default function Status() {
         <div className="flex items-center gap-4">
           <Activity className="text-amber-400 w-8 h-8" />
           <div>
-            <h1 className="text-2xl font-bold text-white tracking-tight" data-testid="status-title">
+            <h1
+              className="text-2xl font-bold text-white tracking-tight"
+              data-testid="status-title"
+            >
               Status
             </h1>
             <p className="text-slate-400 text-sm">
@@ -192,9 +195,26 @@ export default function Status() {
               <h2 className="text-sm font-bold text-slate-200">State</h2>
             </div>
             <p className="text-xl font-bold text-white capitalize">
-              {status.state ?? "—"}
+              {status.state?.replace(/_/g, " ") ?? "-"}
             </p>
           </div>
+          <dl
+            className="sm:col-span-2 grid grid-cols-2 sm:grid-cols-5 gap-3 rounded-2xl border border-white/10 bg-[#0f0f12]/80 p-5 text-sm"
+            data-testid="status-details"
+          >
+            {[
+              ["Cleaned", `${status.cleaned_area ?? "-"} m²`],
+              ["Time", `${Math.round((status.cleaning_time ?? 0) / 60)} min`],
+              ["Suction", status.fan_speed ?? "-"],
+              ["Charging", status.is_charging ? "yes" : "no"],
+              ["Robot error", status.robot_error ?? "none"],
+            ].map(([label, value]) => (
+              <div key={label}>
+                <dt className="text-slate-500">{label}</dt>
+                <dd className="text-slate-200">{value}</dd>
+              </div>
+            ))}
+          </dl>
           {status.message && (
             <p className="text-sm text-slate-500 col-span-2">
               {status.message}

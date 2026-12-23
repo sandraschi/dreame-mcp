@@ -1,4 +1,5 @@
-export const API_BASE = "http://127.0.0.1:10894";
+export const API_BASE: string =
+  import.meta.env.VITE_DREAME_API_BASE || "http://127.0.0.1:10894";
 
 // ---- Backend shapes (src/dreame_mcp/server.py + client.py) ----
 
@@ -9,6 +10,7 @@ export interface Health {
   local_miot: boolean;
   mode: string;
   did: string | null;
+  control: { available: boolean; path?: string; reason?: string };
   timestamp: string;
 }
 
@@ -18,11 +20,14 @@ export interface DreameStatus {
   message?: string;
   state?: string;
   battery?: number;
+  /** m2 */
   cleaned_area?: number;
+  /** seconds */
   cleaning_time?: number;
   is_charging?: boolean;
   is_cleaning?: boolean;
-  fan_speed?: number;
+  fan_speed?: string;
+  robot_error?: string | null;
   timestamp?: string;
 }
 
@@ -60,7 +65,7 @@ export interface DreameMapResponse {
   error?: string;
   timeout?: boolean;
   image?: string;
-  image_url?: string;
+  captured_at?: string;
   map_data?: MapData;
   render_error?: string;
   raw_b64?: string;
@@ -147,6 +152,8 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(update),
     }),
+  reconnect: () =>
+    request<ConnectionInfo>("/api/v1/connection/reconnect", { method: "POST" }),
   testConnection: (update: ConnectionUpdate) =>
     request<ConnectionTestResult>("/api/v1/connection/test", {
       method: "POST",

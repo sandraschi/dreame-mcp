@@ -76,8 +76,7 @@ export default function FloatingChat() {
     fetch(`${API_BASE}/api/skills`)
       .then((r) => r.json())
       .then((d) => {
-        if (Array.isArray(d) && d.length > 0)
-          setSkillName(d[0].name || String(d[0]));
+        if (d.skills?.length > 0) setSkillName(d.skills[0].name);
       })
       .catch(() => {});
   }, []);

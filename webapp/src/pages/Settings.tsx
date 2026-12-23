@@ -346,8 +346,9 @@ export default function Settings() {
           <code className="text-amber-400/90">DREAME_PASSWORD</code>). Set those
           in the <strong className="text-slate-300">Robot connection</strong>{" "}
           card above — or directly in{" "}
-          <code className="text-amber-400/90">.env</code> at the repo root
-          before launch.
+          <code className="text-amber-400/90">.env</code> at the repo root and
+          press <strong className="text-slate-300">Reconnect</strong> on the
+          Dashboard.
         </p>
         <p>
           <strong className="text-slate-300">DREAME_USER</strong> — DreameHome
@@ -384,21 +385,16 @@ export default function Settings() {
         </p>
         <p>
           <strong className="text-slate-300">VITE_DREAME_API_BASE</strong> —
-          Webapp API base URL (optional). Empty = same-origin / Vite proxy.
-        </p>
-        <p>
-          <strong className="text-slate-300">VITE_DREAME_MAP_URL</strong> — Full
-          URL for map fetch (optional). Default{" "}
-          <code className="text-amber-400/90">/api/v1/map</code>. Use for
-          cross-service map (e.g. robotics-mcp).
+          Backend address the webapp is built for (optional). Default{" "}
+          <code className="text-amber-400/90">http://127.0.0.1:10894</code>.
         </p>
         <p className="text-slate-500 text-xs pt-2 border-t border-white/5">
           <strong className="text-slate-300">DREAME_IP</strong> — LAN address of
-          the robot for the local path (hybrid mode). After a Wi-Fi re-pair the
-          robot usually gets a new IP: update it in the{" "}
-          <strong className="text-slate-300">Robot connection</strong> card
-          above. <strong className="text-slate-300">DREAME_TOKEN</strong> —
-          legacy local miIO; see{" "}
+          the robot, only useful when its firmware still answers miio on UDP
+          54321. The D20 Pro Plus on firmware 4.3.9 does not, and works through
+          the cloud alone.{" "}
+          <strong className="text-slate-300">DREAME_TOKEN</strong> - legacy
+          local miIO; see{" "}
           <code className="text-amber-400/90">
             docs/TOKEN_AND_HOME_ASSISTANT.md
           </code>{" "}

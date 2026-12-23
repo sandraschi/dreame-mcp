@@ -3,6 +3,7 @@ import {
   Home,
   Loader2,
   MapPin,
+  PauseCircle,
   PlayCircle,
   Square,
 } from "lucide-react";
@@ -12,7 +13,7 @@ import { api } from "../lib/api";
 const commands = [
   { id: "start_clean", label: "Start cleaning", icon: PlayCircle },
   { id: "stop", label: "Stop", icon: Square },
-  { id: "pause", label: "Pause", icon: Square },
+  { id: "pause", label: "Pause", icon: PauseCircle },
   { id: "go_home", label: "Return to dock", icon: Home },
   { id: "find_robot", label: "Find robot", icon: MapPin },
 ] as const;
@@ -27,8 +28,8 @@ export default function Controls() {
     setLoading(cmd);
     setMsg(null);
     try {
-      await api.control(cmd);
-      setMsg({ type: "ok", text: `Sent ${cmd}` });
+      const r = await api.control(cmd);
+      setMsg({ type: "ok", text: r.message ?? `Robot accepted ${cmd}` });
     } catch (e) {
       setMsg({ type: "err", text: e instanceof Error ? e.message : "Failed" });
     } finally {
@@ -41,12 +42,15 @@ export default function Controls() {
       <div className="flex items-center gap-4">
         <PlayCircle className="text-amber-400 w-8 h-8" />
         <div>
-          <h1 className="text-2xl font-bold text-white tracking-tight" data-testid="controls-title">
+          <h1
+            className="text-2xl font-bold text-white tracking-tight"
+            data-testid="controls-title"
+          >
             Controls
           </h1>
           <p className="text-slate-400 text-sm">
-            Start, stop, pause, return to dock. Requires DREAME_IP and
-            DREAME_TOKEN (miio).
+            Start, stop, pause, return to dock. Start also resumes a paused
+            clean.
           </p>
         </div>
       </div>
