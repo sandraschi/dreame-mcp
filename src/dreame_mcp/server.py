@@ -876,7 +876,12 @@ async def _ollama_generate(model: str, prompt: str, system: str) -> str:
             f"{OLLAMA_BASE}/api/generate",
             json={"model": model, "prompt": prompt, "system": system, "stream": False},
         )
-        r.raise_for_status()
+        if r.is_error:
+            try:
+                reason = r.json()["error"]
+            except (ValueError, KeyError, TypeError):
+                reason = f"HTTP {r.status_code}"
+            raise RuntimeError(f"Ollama could not run {model}: {reason}")
         return r.json().get("response", "")
 
 

@@ -143,6 +143,20 @@ def test_chat_passes_the_live_status_and_the_system_prompt(online, monkeypatch):
     assert "61" in seen["system"]
 
 
+def test_chat_passes_on_the_reason_ollama_gives(online, monkeypatch):
+    import httpx
+
+    real_client = httpx.AsyncClient
+
+    def fake_client(**kwargs):
+        answer = httpx.MockTransport(lambda request: httpx.Response(500, json={"error": "out of memory"}))
+        return real_client(transport=answer, **kwargs)
+
+    monkeypatch.setattr(server.httpx, "AsyncClient", fake_client)
+    reply = TestClient(server.app).post("/api/llm/chat", json={"prompt": "hi", "model": "big"}).json()
+    assert reply == {"error": "Ollama could not run big: out of memory"}
+
+
 async def test_the_agentic_workflow_can_really_act():
     """It used to sample without tools, so the model could only claim to have acted."""
     seen = {}

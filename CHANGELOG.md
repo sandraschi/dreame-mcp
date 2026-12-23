@@ -24,7 +24,9 @@ All notable changes to dreame-mcp are documented here.
   a LAN path that does not answer. A `DREAME_DID` that is not in the account is an
   error instead of silently commanding the first device.
 - **Agentic workflow** gives the LLM a real tool; before, it could only claim to act.
-- **Chat** receives the live status, the manual and the selected personality.
+- **Chat** receives the live status, the manual and the selected personality. If Ollama
+  cannot run a model, the chat shows Ollama's reason (such as "out of memory"). It starts
+  on `llama3.2:3b` instead of the first model in the list; only a model you pick is saved.
 - **Diagnostics** report the real tools, uptime, version and errors.
 - **Requests from other web sites** can no longer shut the server down or change its
   connection.
@@ -36,6 +38,8 @@ All notable changes to dreame-mcp are documented here.
   overlay that was drawn in the wrong place over an already annotated picture.
 
 ### Documentation
+- The `dreame-operator` skill, which the chat reads, covers the history of robot vacuums,
+  the main makers and which brands are rebadged.
 - README reordered: features with status, quick start, then details in fold-out sections.
 - Removed claims about a stub mode, recipes that do not exist (`just web`, `just kill-all`)
   and an `MCP_TRANSPORT` setting. The stdio start command is `python -m dreame_mcp --mode stdio`.
@@ -47,7 +51,8 @@ All notable changes to dreame-mcp are documented here.
 ### Known gaps
 - Not implemented: suction and water settings, room and zone cleaning, auto-empty,
   consumables, cleaning history.
-- Chat with a real model and a reconnect after a real outage were not tested.
+- Chat was tested with `llama3.2:3b` only.
+- A reconnect after a real outage was not tested.
 
 ## [Unreleased] - 2026-09-06 (honest status)
 

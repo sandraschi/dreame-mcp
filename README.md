@@ -34,7 +34,7 @@ The protocol layer comes from [Tasshack/dreame-vacuum](https://github.com/Tassha
 | Live floor plan with robot position and trail | Implemented, checked on the robot |
 | Map export for ROS2 (PGM + YAML) | Implemented |
 | Goals in plain language (`dreame_agentic_workflow`) | Implemented, needs an MCP host with sampling |
-| Chat in the webapp | Implemented, needs a local Ollama; not yet tested with a real model |
+| Chat in the webapp | Implemented, needs a local Ollama; tested with `llama3.2:3b` |
 | Set suction or water, clean single rooms or zones | Planned |
 | Auto-empty, consumables, cleaning history | Planned |
 

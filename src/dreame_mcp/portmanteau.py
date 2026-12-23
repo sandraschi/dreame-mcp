@@ -200,7 +200,7 @@ def _format_status_md(data: dict) -> str:
         f"- **Cleaned Area:** {data.get('cleaned_area', 0)} m2",
         f"- **Cleaning Time:** {data.get('cleaning_time', 0) // 60} min",
         f"- **Charging:** {'[YES]' if data.get('is_charging') else '[NO]'}",
-        f"- **Cleaning:** {'[ACTIVE]' if data.get('is_cleaning') else '[IDLE]'}",
+        f"- **Cleaning:** {'[ACTIVE]' if data.get('is_cleaning') else '[NO]'}",
         f"- **Fan Speed:** {data.get('fan_speed', '0')}",
     ]
     return "\n".join(lines)

@@ -41,6 +41,42 @@ Gracefully disconnects the client and stops the server.
 - `DREAME_MCP_PORT` — backend port (default 10894)
 - `DREAME_REF_PATH` — path to the Tasshack dreame-vacuum reference clone
 
+## Background: robot vacuums and their makers (as of December 2026)
+
+History:
+- 2001: Electrolux Trilobite, the first robot vacuum on sale. Expensive, sold little.
+- 2002: iRobot (USA, founded 1990) released the Roomba and made robot vacuums popular.
+- January 2024: Amazon gave up buying iRobot after opposition from regulators.
+- December 2025: iRobot filed for bankruptcy (Chapter 11).
+- January 2026: the Chinese company Picea, which already built Roombas for iRobot, became the
+  owner of iRobot. Roomba is still sold.
+
+Chinese companies dominate the market. The top five are Roborock, Dreame, Ecovacs, Xiaomi and
+Mova. All five together shipped 75% of the world's robot vacuums in the second quarter of 2026
+(IDC). Roborock is first with 23.7%; the shares of the other four are not known here.
+
+Dreame: from Suzhou, founder Yu Hao, usually dated 2017, backed early by Xiaomi. It built robots
+for Xiaomi and then sold its own. Mova is its sub-brand (2023). In December 2026 Dreame was short
+of money, with reports of unpaid suppliers and staff; JD.com announced an investment on 22 December.
+What this means for the DreameHome cloud, which this app needs, is not known.
+
+Who really builds it (the name on the lid is often not the maker):
+- Xiaomi 1C, 1T, Vacuum-Mop 2 Ultra and X10 Plus: made by Dreame.
+- Xiaomi V1: made by Roborock.
+- Xiaomi Vacuum-Mop P: made by Picea.
+- Viomi V6 and Viomi SE: made by Picea.
+- Cecotec Conga 3290 and 3790: made by Picea.
+- Proscenic M6 Pro: made by Picea.
+- Commodore CVR 200: made by Picea.
+- IKOHS Netbot LS22: made by Picea.
+- iRobot Roomba: many made by Picea. Shark and Eufy: some reportedly made by Picea.
+- Eureka: a brand of Midea.
+- Picea was called 3irobotix before. Its rebadged robots above are all the same model, CRL-200S.
+- Own brands, not rebadges: Roborock, Ecovacs, Dreame, Narwal.
+
+Sources: Valetudo supported robots list, IDC via Seoul Economic Daily (29 September 2026), iRobot
+press release (23 January 2026), Caixin (23 December 2026), Wikipedia.
+
 ## REST endpoints
 
 `GET /api/v1/health`, `GET /api/v1/status`, `GET /api/v1/map`,

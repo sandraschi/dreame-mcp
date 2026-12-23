@@ -1,6 +1,10 @@
 import { create } from "zustand";
 import { API_BASE } from "../lib/api";
 
+const DEFAULT_MODEL = "llama3.2:3b";
+// Holds only a model the user picked. The old key "llm_model" also got automatic picks.
+const CHOICE_KEY = "llm_model_choice";
+
 interface LlmState {
   providerOk: boolean | null;
   models: string[];
@@ -14,7 +18,7 @@ export const useLlmStore = create<LlmState>((set, get) => ({
   models: [],
   selectedModel: (() => {
     try {
-      return localStorage.getItem("llm_model") || "";
+      return localStorage.getItem(CHOICE_KEY) || "";
     } catch {
       return "";
     }
@@ -28,15 +32,15 @@ export const useLlmStore = create<LlmState>((set, get) => ({
       if (Array.isArray(providers))
         for (const p of providers) if (p.models) list.push(...p.models);
       const saved = get().selectedModel;
-      const next = list.includes(saved) ? saved : list[0] || "";
-      if (next) localStorage.setItem("llm_model", next);
+      const next =
+        [saved, DEFAULT_MODEL].find((m) => list.includes(m)) ?? list[0] ?? "";
       set({ providerOk: list.length > 0, models: list, selectedModel: next });
     } catch {
       set({ providerOk: false });
     }
   },
   setModel: (model) => {
-    localStorage.setItem("llm_model", model);
+    localStorage.setItem(CHOICE_KEY, model);
     set({ selectedModel: model });
   },
 }));
