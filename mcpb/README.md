@@ -1,6 +1,6 @@
 # dreame-mcp (MCPB Bundle)
 
-FastMCP 3.2.0 MCP server and webapp for Dreame robot vacuums via DreameHome cloud
+FastMCP 3.4 MCP server and webapp for Dreame robot vacuums via DreameHome cloud
 
 ## Usage
 
@@ -10,7 +10,7 @@ Add to `claude_desktop_config.json`:
   "mcpServers": {
     "dreame-mcp": {
       "command": "uv",
-      "args": ["run", "--directory", "${__dirname}", "python", "-m", "dreame_mcp"],
+      "args": ["run", "--directory", "${__dirname}", "python", "-m", "dreame_mcp", "--mode", "stdio"],
       "env": { "PYTHONPATH": "${__dirname}/src" }
     }
   }
@@ -19,7 +19,7 @@ Add to `claude_desktop_config.json`:
 
 ## Tools
 
-- **dreame_tool**: dreame_tool
+- **dreame_tool**: status, battery, map, start_clean, stop, pause, go_home, find_robot
 
 ## Requirements
 
