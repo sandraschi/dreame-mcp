@@ -2,7 +2,7 @@
 
 Industrial Dreame D20 Pro Plus MCP Server (FastMCP 3.4.x). Talk to DreameHome
 cloud via the unified `dreame_tool` portmanteau. Uses the Tasshack reference
-protocol for local control and cloud map rendering.
+protocol for cloud control, map rendering and, on firmware that answers miio, local control.
 
 Full documentation: [llms-full.txt](llms-full.txt)
 

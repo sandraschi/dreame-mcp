@@ -2,7 +2,7 @@
 
 ## Scope
 Operate the **Dreame D20 Pro Plus** robot vacuum (`dreame.vacuum.r2566a`) via the
-dreame-mcp server (FastMCP 3.1, DreameHome cloud API). Uses the portmanteau tool
+dreame-mcp server (FastMCP 3.4, DreameHome cloud API). Uses the portmanteau tool
 `dreame_tool(operation=...)` and the agentic workflow for high-level goals.
 
 No local token or miio required — all communication goes via the DreameHome cloud.

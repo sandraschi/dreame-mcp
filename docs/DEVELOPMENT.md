@@ -15,7 +15,7 @@ copy .env.example .env  # fill in credentials
 ```
 
 The Tasshack reference clone (`DREAME_REF_PATH`) must exist locally for the
-protocol layer; without it the server runs in stub mode.
+protocol layer (tag `v2.0.0b22`); without it the server starts but cannot reach the robot.
 
 ## Recipes
 

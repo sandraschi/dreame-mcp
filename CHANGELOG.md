@@ -28,10 +28,17 @@ All notable changes to dreame-mcp are documented here.
 - **Diagnostics** report the real tools, uptime, version and errors.
 - **Requests from other web sites** can no longer shut the server down or change its
   connection.
+- **Claude Desktop manifests** start the server with `--mode stdio`; before, they started
+  the web server, which an MCP client cannot talk to over stdio.
 
 ### Removed
 - The unused Mission Control page with invented battery and brush values, and the map
   overlay that was drawn in the wrong place over an already annotated picture.
+
+### Documentation
+- README reordered: features with status, quick start, then details in fold-out sections.
+- Removed claims about a stub mode, recipes that do not exist (`just web`, `just kill-all`)
+  and an `MCP_TRANSPORT` setting. The stdio start command is `python -m dreame_mcp --mode stdio`.
 
 ### Checked on the robot
 - Status, live map, `pause`, resume, `stop` and `go_home` (it stopped, drove to the dock

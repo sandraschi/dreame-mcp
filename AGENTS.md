@@ -1,12 +1,12 @@
 # dreame-mcp — Agent Guide
 
 ## Overview
-FastMCP 3.2.0 MCP server and webapp for Dreame robot vacuums via DreameHome cloud
+FastMCP 3.4 MCP server and webapp for Dreame robot vacuums via DreameHome cloud
 
 ## Standards
-- FastMCP 3.2+ portmanteau tool pattern — tools use `operation` enum param
+- FastMCP 3.4+ portmanteau tool pattern: tools use `operation` enum param
 - Responses: structured dicts with `success`, `message`, domain-specific fields
-- Dual transport: stdio (Claude Desktop) + HTTP (`MCP_TRANSPORT=http`)
+- Two transports: stdio (`python -m dreame_mcp --mode stdio`) and streamable HTTP at `http://localhost:10894/mcp` (default mode)
 - See [mcp-central-docs](https://github.com/sandraschi/mcp-central-docs) for fleet-wide coding standards
 
 ## Key Files

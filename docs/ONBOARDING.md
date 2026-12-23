@@ -36,10 +36,10 @@ your DID once the cloud login succeeds.
 2. `GET /api/v1/status` returns battery + state.
 3. LIDAR Map page renders rooms (requires the robot to have done at least one
    full mapping run — press clean once if the map is empty).
-4. Try `POST /api/v1/control/go_home`.
+4. Try the locate button on the Controls page (`POST /api/v1/control/find_robot`).
 
 ## Not configured yet?
 
-Until credentials are set, the server runs in **stub mode** (declared mock data)
-so the UI and MCP surface still work. Status/control calls return a clear
-"set DREAME_USER/DREAME_PASSWORD" message — this is intentional, not a bug.
+Until credentials are set, the server and the webapp start, but every robot call
+fails with the reason. No made-up data is shown. The Dashboard tells you to
+set DREAME_USER and DREAME_PASSWORD. After that, press **Reconnect** there.

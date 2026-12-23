@@ -41,7 +41,7 @@ It serves as a **map source** for other fleet tools (yahboom-mcp, robotics-mcp) 
 - [x] Vacuum control: start cleaning, stop, pause, return to dock, find robot
 - [x] LIDAR map fetch from cloud (raw bytes)
 - [x] Map decode + PNG render (via Tasshack map.py)
-- [x] MCP portmanteau tool (`dreame`)
+- [x] MCP portmanteau tool (`dreame_tool`)
 - [x] Agentic workflow with SEP-1577 sampling
 - [x] REST API (health, status, map, control)
 - [x] React dashboard (Dashboard, Status, Controls, Map, Tools, Settings, Help)
@@ -72,7 +72,7 @@ It serves as a **map source** for other fleet tools (yahboom-mcp, robotics-mcp) 
 Claude Desktop / Cursor
     │  MCP (stdio or http://localhost:10894/mcp)
     ▼
-dreame-mcp server (FastMCP 3.1)
+dreame-mcp server (FastMCP 3.4)
     ├── dreame_tool(operation) ← portmanteau tool
     ├── dreame_help()
     └── dreame_agentic_workflow(goal)  ← ctx.sample() SEP-1577
