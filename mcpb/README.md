@@ -1,21 +1,12 @@
-# dreame-mcp (MCPB Bundle)
+# dreame-mcp (Claude Desktop bundle)
 
-FastMCP 3.4 MCP server and webapp for Dreame robot vacuums via DreameHome cloud
+MCP server for Dreame robot vacuums via the DreameHome cloud.
 
 ## Usage
 
-Add to `claude_desktop_config.json`:
-```json
-{
-  "mcpServers": {
-    "dreame-mcp": {
-      "command": "uv",
-      "args": ["run", "--directory", "${__dirname}", "python", "-m", "dreame_mcp", "--mode", "stdio"],
-      "env": { "PYTHONPATH": "${__dirname}/src" }
-    }
-  }
-}
-```
+Open the `.mcpb` file with Claude Desktop and enter the login of the DreameHome phone app.
+Dreame locks the account after 5 wrong passwords. The dashboard is not part of this bundle;
+it comes with the [Windows app](https://github.com/sandraschi/dreame-mcp/releases/latest).
 
 ## Tools
 
@@ -23,5 +14,9 @@ Add to `claude_desktop_config.json`:
 
 ## Requirements
 
-- Python 3.12+
-- uv
+- uv (the bundle's `install.ps1` installs it when it is missing)
+
+## Third-party code
+
+`tasshack_ref/` holds files of [Tasshack/dreame-vacuum](https://github.com/Tasshack/dreame-vacuum)
+v2.0.0b22, MIT license, see `tasshack_ref/LICENSE`.

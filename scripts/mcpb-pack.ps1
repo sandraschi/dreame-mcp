@@ -1,29 +1,10 @@
-param([string]$RepoRoot)
-Set-Location $RepoRoot
-New-Item -ItemType Directory -Force -Path dist | Out-Null
-$proj = Get-Content pyproject.toml -Raw
-$name = if ($proj -match '(?m)^name = "(.*)"') { $matches[1] } else { Split-Path -Leaf $PWD }
-$ver = if ($proj -match '(?m)^version = "(.*)"') { $matches[1] } else { "0.1.0" }
-if (-not (Test-Path manifest.json)) {
-    $desc = if ($proj -match '(?m)^description = "(.*)"') { $matches[1] } else { "MCP server: $name" }
-    $pkg = $name -replace '-', '_'
-    $entry = if (Test-Path run_server.py) { "run_server.py" } `
-        elseif (Test-Path "src/$pkg/main.py") { "src/$pkg/main.py" } `
-        elseif (Test-Path "src/$pkg/server.py") { "src/$pkg/server.py" } `
-        else { "src/$pkg/main.py" }
-    $author = if ($proj -match '(?m)authors = \[{ name = "(.*)"') { $matches[1] } else { "sandraschi" }
-    $args = if ($entry -eq "run_server.py") { '["run","--directory","${PWD}","run_server.py"]' } `
-        else { '["run","--directory","${PWD}","python","-m","' + $pkg + '"]' }
-    $json = '{"manifest_version":"0.2","name":"' + $name + '","version":"' + $ver + '","description":"' + $desc + '","author":{"name":"' + $author + '"},"server":{"type":"python","entry_point":"' + $entry + '","mcp_config":{"command":"uv","args":' + $args + ',"env":{"PYTHONPATH":"${PWD}/src","PYTHONUNBUFFERED":"1"}}}}'
-    $json | Set-Content manifest.json -Encoding utf8
-    Write-Host "  Generated manifest.json" -ForegroundColor Yellow
-}
-if (-not (Test-Path .mcpbignore)) {
-    $lines = "tests/",".git/","__pycache__/","*.pyc",".venv/","dist/","build/","target/"
-    $lines += "web_sota/node_modules/","web_sota/dist/","node_modules/"
-    $lines += ".ruff_cache/",".pytest_cache/",".coverage",".snapshots/","*.bak"
-    $lines | Set-Content .mcpbignore -Encoding utf8
-    Write-Host "  Generated .mcpbignore" -ForegroundColor Yellow
-}
-npx --yes @anthropic-ai/mcpb pack $RepoRoot "$RepoRoot/dist/$name-v$ver.mcpb"
-Write-Host "Bundle: $RepoRoot/dist/$name-v$ver.mcpb"
+#Requires -Version 5.1
+# Shim -> canonical fleet pack script (fleet-mcpb-pack.ps1). Do not vendor logic here;
+# fixes reach the whole fleet at once. See mcp-central-docs/standards/PACKAGING.md section 2.
+param([string]$RepoRoot = (Split-Path -Parent $PSScriptRoot))
+$ErrorActionPreference = 'Stop'
+$fleet = Join-Path (Split-Path -Parent $RepoRoot) 'mcp-central-docs\scripts\fleet-mcpb-pack.ps1'
+# The bundle carries the Tasshack protocol files, so no clone is needed on the user's PC.
+& "$RepoRoot\.venv\Scripts\python.exe" "$RepoRoot\scripts\stage_tasshack.py"
+if ($LASTEXITCODE -ne 0) { throw 'Staging the Tasshack files failed' }
+& $fleet -RepoRoot $RepoRoot
