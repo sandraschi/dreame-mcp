@@ -277,11 +277,11 @@ export default function Settings() {
           <strong className="text-slate-400">Test connection</strong> tries the
           form values without saving anything.{" "}
           <strong className="text-slate-400">Save + reconnect</strong> writes{" "}
-          <span className="font-mono">.env</span> at the repo root and applies
-          it immediately — no backend restart needed. DreameHome rate-limits
-          logins (~5 attempts, and a wrong password costs one even on test):
-          only test/save a password you are sure about. Test and reconnect can
-          each take up to ~30s when the robot is unreachable.
+          <span className="font-mono">{conn?.settings_file ?? ".env"}</span> and
+          applies it immediately - no backend restart needed. DreameHome
+          rate-limits logins (~5 attempts, and a wrong password costs one even
+          on test): only test/save a password you are sure about. Test and
+          reconnect can each take up to ~30s when the robot is unreachable.
         </p>
       </div>
 
@@ -346,8 +346,10 @@ export default function Settings() {
           <code className="text-amber-400/90">DREAME_PASSWORD</code>). Set those
           in the <strong className="text-slate-300">Robot connection</strong>{" "}
           card above — or directly in{" "}
-          <code className="text-amber-400/90">.env</code> at the repo root and
-          press <strong className="text-slate-300">Reconnect</strong> on the
+          <code className="text-amber-400/90">
+            {conn?.settings_file ?? ".env"}
+          </code>{" "}
+          and press <strong className="text-slate-300">Reconnect</strong> on the
           Dashboard.
         </p>
         <p>
@@ -372,7 +374,8 @@ export default function Settings() {
         </p>
         <p>
           <strong className="text-slate-300">DREAME_REF_PATH</strong> — Path to
-          Tasshack ref clone (default{" "}
+          the Tasshack ref clone, for a source checkout only; the installed app
+          brings these files along (default{" "}
           <code className="text-amber-400/90">
             D:/Dev/repos/external/tasshack_dreame_vacuum_ref
           </code>

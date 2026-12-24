@@ -11,6 +11,7 @@ import {
   Wrench,
 } from "lucide-react";
 import { useState } from "react";
+import { API_BASE } from "../lib/api";
 
 const tabs = [
   { id: "robot", label: "The Robot", icon: Package },
@@ -140,7 +141,7 @@ export default function Help() {
               <li>
                 Health check:{" "}
                 <a
-                  href="http://localhost:10894/api/v1/health"
+                  href={`${API_BASE}/api/v1/health`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="text-amber-400 hover:underline inline-flex items-center gap-1"
@@ -176,7 +177,7 @@ export default function Help() {
   "mcpServers": {
     "dreame": {
       "type": "http",
-      "url": "http://localhost:10894/mcp"
+      "url": "${API_BASE}/mcp"
     }
   }
 }`}</pre>
@@ -235,7 +236,7 @@ export default function Help() {
 
             <div className="pt-2 flex gap-3">
               <a
-                href="http://localhost:10894/docs"
+                href={`${API_BASE}/docs`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-amber-400 hover:underline text-xs"
@@ -243,7 +244,7 @@ export default function Help() {
                 Swagger UI <ExternalLink size={11} />
               </a>
               <a
-                href="http://localhost:10894/api/v1/health"
+                href={`${API_BASE}/api/v1/health`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="inline-flex items-center gap-1 text-amber-400 hover:underline text-xs"
@@ -260,7 +261,7 @@ export default function Help() {
             <div className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {[
-                  ["Backend port", "10894 (MCP at /mcp + REST)"],
+                  ["Backend", `${API_BASE} (MCP at /mcp + REST)`],
                   ["Frontend port", "10895 (Vite React)"],
                   ["Cloud", "DreameHome EU (Alibaba Cloud)"],
                   ["Protocol", "HTTPS REST + MQTT push"],
@@ -461,8 +462,8 @@ export default function Help() {
             <div className="border border-white/5 rounded-xl p-4 space-y-2 text-xs text-slate-500">
               <p>
                 <span className="text-slate-300">Endpoint:</span>{" "}
-                <Code>GET http://localhost:10894/api/v1/map</Code> (same JSON as
-                MCP <Code>dreame_tool(operation='map')</Code> reads)
+                <Code>{`GET ${API_BASE}/api/v1/map`}</Code> (same JSON as MCP{" "}
+                <Code>dreame_tool(operation='map')</Code> reads)
               </p>
               <p>
                 <span className="text-slate-300">Pattern:</span> one{" "}

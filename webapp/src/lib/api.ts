@@ -89,6 +89,7 @@ export interface ConnectionInfo {
   country: string;
   cloud_error: string | null;
   startup_error: string | null;
+  settings_file: string;
 }
 
 export interface ConnectionUpdate {

@@ -1,5 +1,6 @@
 import { Check, Copy, Wrench } from "lucide-react";
 import { useState } from "react";
+import { API_BASE } from "../lib/api";
 
 const Code = ({ children }: { children: string }) => {
   const [copied, setCopied] = useState(false);
@@ -49,7 +50,7 @@ export default function Tools() {
       <div className="rounded-2xl border border-white/10 bg-[#0f0f12]/80 p-5 space-y-4">
         <p className="text-sm text-slate-400">
           Connect your MCP client to{" "}
-          <code className="text-amber-400">http://localhost:10894/mcp</code>{" "}
+          <code className="text-amber-400">{`${API_BASE}/mcp`}</code>{" "}
           (streamable HTTP transport).
         </p>
         <div>
@@ -88,7 +89,7 @@ export default function Tools() {
   "mcpServers": {
     "dreame": {
       "type": "http",
-      "url": "http://localhost:10894/mcp"
+      "url": "${API_BASE}/mcp"
     }
   }
 }`}</Code>
