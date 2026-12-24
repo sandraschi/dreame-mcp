@@ -59,6 +59,8 @@ Gracefully disconnects the client and stops the server.
   webapp only shows them; its LIDAR Map page cannot be edited.
 - To divide or name rooms, or to keep maps of several floors, use the DreameHome app on the phone.
 - For a good map: open all doors, let the first run finish, do not move the dock, keep the turret clean.
+- The back-and-forth lanes a robot vacuum drives are called boustrophedon ("as the ox turns").
+- There is no CAD export (DXF, SVG, STEP) yet. For a scaled grid, use `/api/v1/map/pgm`: 1 pixel is 5 cm.
 
 ## Background: robot vacuums and their makers (as of December 2026)
 

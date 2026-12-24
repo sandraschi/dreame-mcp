@@ -43,6 +43,7 @@ All notable changes to dreame-mcp are documented here.
   the main makers and which brands are rebadged.
 - New: `docs/LIDAR_AND_MAPPING.md`, a "Lidar & mapping" tab on the Help page, and the same facts
   in the skill and in `dreame_help(category="map")`.
+  It also names the lane pattern (boustrophedon) and says what CAD programs can use today.
 - README reordered: features with status, quick start, then details in fold-out sections.
 - Removed claims about a stub mode, recipes that do not exist (`just web`, `just kill-all`)
   and an `MCP_TRANSPORT` setting. The stdio start command is `python -m dreame_mcp --mode stdio`.

@@ -28,6 +28,17 @@ The result is a grid. Each cell is **5 x 5 cm** and is either floor, wall or unk
 If the robot is carried to another place, or furniture has moved a lot, it first has to find itself
 again on the map. Until then its position is unknown, and this app reports it as `null`.
 
+## The path it drives
+
+Robot vacuums usually drive along the edges of an area first and then fill it with parallel
+back-and-forth lanes. That lane pattern is called **boustrophedon**, Greek for "as the ox turns"
+when ploughing; early Greek texts were written in the same alternating way. In robotics the task is
+*coverage path planning*. The classic method, *boustrophedon cellular decomposition*
+([Choset and Pignon, 1997](https://www.ri.cmu.edu/publications/coverage-path-planning-the-boustrophedon-decomposition)),
+splits the floor into cells without obstacles and mows each cell in lanes.
+
+Dreame does not publish which method this robot uses. The trail on the map shows the lanes it drove.
+
 ## How the map reaches this app
 
 1. The robot uploads its map to the DreameHome cloud. It does not send it over the home network.
@@ -80,6 +91,27 @@ Example: with `left` = -5000 and `grid_size` = 50, a robot at x = 1000 is in col
 | Draw no-go zones, no-mop zones and virtual walls | DreameHome app |
 | Keep maps of several floors | DreameHome app |
 | Clean one room or zone | DreameHome app (planned here) |
+
+## Into a CAD program
+
+There is **no CAD export yet**: no DXF, SVG or STEP, and no MCP tool that returns a map file.
+`dreame_tool(operation='map')` returns a text summary. The files come over REST:
+
+| File | Address | Scale |
+|---|---|---|
+| PGM grid | `GET /api/v1/map/pgm` | Exact: 1 pixel is 5 cm |
+| YAML | `GET /api/v1/map/yaml` | Scale and origin for the PGM |
+| PNG picture | `GET /api/v1/map/png` | For looking at, not for measuring |
+
+What works in principle today, by hand (not tested): load the PGM into the CAD program as a
+background picture, set 1 pixel to 5 cm and trace the walls. Some programs need it converted to PNG first.
+
+What a DXF export would open up: `qcad-mcp` reads DXF floor plans and extrudes them to 3D, and
+`freecad-mcp` turns closed DXF outlines into solids.
+
+How far to trust it: walls are accurate to about one cell (5 cm) at best. Furniture that reaches the
+laser counts as wall, and there are no door, window or ceiling heights. It is a good base for a
+furniture plan, not for ordering a fitted kitchen.
 
 ## Tips for a good map
 

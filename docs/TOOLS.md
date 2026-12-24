@@ -52,7 +52,7 @@ fan speed) with a plain-text fallback.
 | `GET /api/v1/status` | Robot status JSON |
 | `GET /api/v1/map` | Map JSON (rooms, path, zones, image) |
 | `GET /api/v1/map/png` | Rendered floor plan PNG |
-| `GET /api/v1/map/pgm` / `yaml` | ROS2 nav2_map_server pair |
+| `GET /api/v1/map/pgm` / `yaml` | ROS2 nav2_map_server pair; scaled grid, 1 pixel is 5 cm (no DXF or SVG export yet) |
 | `POST /api/v1/control/{cmd}` | start_clean/stop/pause/go_home/find_robot |
 | `GET /api/v1/diagnostics` | Tool list, system info (CUA smoke testing) |
 | `GET` / `POST /api/v1/connection` | Read or change the connection settings |
