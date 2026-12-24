@@ -58,7 +58,7 @@ export default function Tools() {
           </p>
           <p className="text-sm text-slate-400">
             dreame_tool(operation=...) - operations: status, battery, map,
-            start_clean, stop, pause, go_home, find_robot
+            export_dxf, start_clean, stop, pause, go_home, find_robot
           </p>
         </div>
         <div>
