@@ -404,7 +404,7 @@ async def show_dreame_status_app() -> ToolResult:
         if not _state.get("configured", False):
             heading, detail = (
                 "Not configured",
-                "Set DREAME_USER/DREAME_PASSWORD or DREAME_IP in .env, then restart the backend.",
+                "Enter the DreameHome login on the Settings page.",
             )
         else:
             heading = "Offline"

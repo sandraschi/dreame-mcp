@@ -132,7 +132,7 @@ def offline_reasons() -> list[str]:
     """
     if not _state.get("configured", False):
         return [
-            "not configured: set DREAME_USER/DREAME_PASSWORD (cloud) or DREAME_IP (local) in .env, then restart the backend"
+            "not configured: set DREAME_USER/DREAME_PASSWORD (cloud) or DREAME_IP (local) on the Settings page of the app, or in the settings of the MCP client"
         ]
     conn = _state.get("connection", {}) or {}
     reasons: list[str] = []

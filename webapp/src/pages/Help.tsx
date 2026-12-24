@@ -78,7 +78,6 @@ export default function Help() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {[
                 ["Model", "dreame.vacuum.r2566a"],
-                ["Device ID", "2045852486"],
                 ["Navigation", "LDS LiDAR (Pathfinder)"],
                 ["Suction", "13,000 Pa Vormax"],
                 ["Brush", "HyperStream DuoBrush (anti-tangle)"],

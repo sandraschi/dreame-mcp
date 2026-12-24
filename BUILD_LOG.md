@@ -26,6 +26,7 @@ Problems found while building the packages, and their fixes. Newest first.
 | 11 | PyInstaller stopped: `wheel` was in `excludes`, but setuptools carries its own copy under that name. | Removed from `excludes`. |
 | 12 | The backend reported version 0.2.0 from stale package metadata. | `build.ps1` runs `uv sync --frozen` first. |
 | 13 | A Tasshack clone on the PC was preferred to the bundled files, which would have hidden a broken bundle. | Bundled files come first. |
+| 14 | The Help page showed the device ID of the development robot, and the "not configured" message asked for an edit of `.env`. Both were only visible in the screenshots of the installer test. | ID removed; the message names the Settings page. |
 
 ### Known leftovers
 
