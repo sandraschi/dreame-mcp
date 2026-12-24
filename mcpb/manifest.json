@@ -1,22 +1,52 @@
 {
   "manifest_version": "0.2",
   "name": "dreame-mcp",
-  "version": "0.2.0",
-  "description": "FastMCP 3.2.0 MCP server and webapp for Dreame robot vacuums via DreameHome cloud",
-  "author": { "name": "sandraschi" },
+  "version": "0.3.0",
+  "description": "Control Dreame robot vacuums and read their lidar map through the DreameHome cloud",
+  "author": { "name": "Sandra Schipal" },
+  "license": "MIT",
   "server": {
     "type": "python",
     "entry_point": "src/dreame_mcp/__main__.py",
     "mcp_config": {
       "command": "uv",
-      "args": ["run","--directory","${PWD}","python","-m", "dreame_mcp", "--mode", "stdio"],
+      "args": ["run", "--directory", "${__dirname}", "--no-dev", "python", "-m", "dreame_mcp", "--mode", "stdio"],
       "env": {
-        "PYTHONPATH": "${PWD}/src",
-        "PYTHONUNBUFFERED": "1"
+        "PYTHONPATH": "${__dirname}/src",
+        "PYTHONUNBUFFERED": "1",
+        "DREAME_USER": "${user_config.dreame_user}",
+        "DREAME_PASSWORD": "${user_config.dreame_password}",
+        "DREAME_COUNTRY": "${user_config.dreame_country}"
       }
     }
   },
+  "user_config": {
+    "dreame_user": {
+      "type": "string",
+      "title": "DreameHome email or phone",
+      "description": "The login of the DreameHome phone app.",
+      "required": true
+    },
+    "dreame_password": {
+      "type": "string",
+      "title": "DreameHome password",
+      "description": "Dreame locks the account after 5 wrong passwords, so check it first.",
+      "sensitive": true,
+      "required": true
+    },
+    "dreame_country": {
+      "type": "string",
+      "title": "Region",
+      "description": "Cloud region of the account: eu, us, cn, ru, sg ...",
+      "default": "eu",
+      "required": false
+    }
+  },
   "tools": [
-    { "name": "dreame_tool", "description": "dreame_tool" }
+    { "name": "dreame_tool", "description": "Unified control tool for Dreame robot vacuum (status, map, export_dxf, start_clean, stop, pause, go_home, find_robot, battery)" },
+    { "name": "dreame_help", "description": "Multi-level help for Dreame D20 Pro Plus MCP" },
+    { "name": "dreame_agentic_workflow", "description": "LLM-native agentic workflow for multi-step goals via sampling" },
+    { "name": "dreame_shutdown", "description": "Gracefully disconnect the Dreame client and stop the MCP server" },
+    { "name": "show_dreame_status_app", "description": "Show live Dreame robot status as a rich card" }
   ]
 }
