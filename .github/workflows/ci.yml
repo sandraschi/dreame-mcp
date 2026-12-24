@@ -12,8 +12,8 @@ jobs:
   lint:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "latest"
       - run: uv sync --frozen --dev
@@ -24,13 +24,15 @@ jobs:
   lint-webapp:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: webapp/package-lock.json
       - run: npm ci
+        working-directory: webapp
+      - run: npx tsc --noEmit
         working-directory: webapp
       - run: npm run biome:ci
         working-directory: webapp
@@ -39,8 +41,8 @@ jobs:
     runs-on: windows-latest
     needs: [lint, lint-webapp]
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v5
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
         with:
           version: "latest"
       - run: uv sync --frozen --dev
