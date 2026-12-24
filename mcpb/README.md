@@ -19,7 +19,7 @@ Add to `claude_desktop_config.json`:
 
 ## Tools
 
-- **dreame_tool**: status, battery, map, start_clean, stop, pause, go_home, find_robot
+- **dreame_tool**: status, battery, map, export_dxf, start_clean, stop, pause, go_home, find_robot
 
 ## Requirements
 

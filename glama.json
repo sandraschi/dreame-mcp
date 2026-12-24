@@ -8,7 +8,7 @@
     "tools": [
       {
         "name": "dreame_tool",
-        "description": "Unified control tool for Dreame robot vacuum (status, map, start_clean, stop, pause, go_home, find_robot, battery)"
+        "description": "Unified control tool for Dreame robot vacuum (status, map, export_dxf, start_clean, stop, pause, go_home, find_robot, battery)"
       },
       {
         "name": "dreame_help",

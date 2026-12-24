@@ -51,6 +51,7 @@ cd webapp; npm run biome:ci; npx tsc --noEmit
 - `src/dreame_mcp/portmanteau.py` — `dreame_tool(operation=...)` + structured fetchers
 - `src/dreame_mcp/agentic.py` — LLM sampling workflow
 - `src/dreame_mcp/map_export.py` — PNG/PGM/YAML map export (ROS2 formats)
+- `src/dreame_mcp/map_dxf.py` - DXF floor plan: traces walls and floor from the grid
 - `src/dreame_mcp/activity_log.py` — in-memory log ring buffer + REST router
 - `src/dreame_mcp/skills/` — skill:// resources
 - `webapp/` — React dashboard

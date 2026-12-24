@@ -33,6 +33,7 @@ The protocol layer comes from [Tasshack/dreame-vacuum](https://github.com/Tassha
 | Battery, state, area, time, suction level, robot errors | Implemented, checked on the robot |
 | Live floor plan with robot position and trail | Implemented, checked on the robot |
 | Map export for ROS2 (PGM + YAML) | Implemented |
+| Floor plan export for CAD (DXF) | Implemented, tested with qcad-mcp and FreeCAD |
 | Goals in plain language (`dreame_agentic_workflow`) | Implemented, needs an MCP host with sampling |
 | Chat in the webapp | Implemented, needs a local Ollama; tested with `llama3.2:3b` |
 | Set suction or water, clean single rooms or zones | Planned |
@@ -48,12 +49,12 @@ The protocol layer comes from [Tasshack/dreame-vacuum](https://github.com/Tassha
 
 **What is inside**
 
-- **MCP tools**: `dreame_tool(operation=...)` with status, map, start_clean, stop, pause, go_home, find_robot, battery
+- **MCP tools**: `dreame_tool(operation=...)` with status, map, export_dxf, start_clean, stop, pause, go_home, find_robot, battery
 - **More MCP tools**: `dreame_help(category)`, `dreame_agentic_workflow(goal)` with SEP-1577 sampling, `dreame_shutdown()`, `show_dreame_status_app()` (Prefab card)
 - **Prompts**: `dreame_quick_start`, `dreame_diagnostics`
 - **Skills**: `skill://dreame-operator/SKILL.md` (also `GET /api/skills`)
 - **Resources**: `dreame://status`
-- **REST API**: GET /api/v1/health, /api/v1/status, /api/v1/map (+ png/pgm/yaml), /api/v1/diagnostics; POST /api/v1/control/{cmd}, /api/v1/connection/reconnect, /api/v1/shutdown
+- **REST API**: GET /api/v1/health, /api/v1/status, /api/v1/map (+ png/pgm/yaml/dxf), /api/v1/diagnostics; POST /api/v1/control/{cmd}, /api/v1/connection/reconnect, /api/v1/shutdown
 - **Webapp**: Dashboard, LIDAR Map, Status, Controls, Settings, Help, MCP Tools, Logs
 
 ## Ports

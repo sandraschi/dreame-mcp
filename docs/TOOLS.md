@@ -9,6 +9,7 @@ Unified control + telemetry. All operations return Markdown for LLM context.
 | `status` | Full telemetry: battery, state, cleaned area, cleaning time, charging, fan speed |
 | `battery` | Battery percentage only |
 | `map` | LIDAR map summary: rooms, robot position, movement trail, restricted zones |
+| `export_dxf` | Save the map as a DXF floor plan on the computer that runs the server. `param1`: a new path ending in `.dxf` (default: `dreame-maps` in the home folder) |
 | `start_clean` | Start cleaning |
 | `stop` | Stop cleaning |
 | `pause` | Pause cleaning |
@@ -52,7 +53,8 @@ fan speed) with a plain-text fallback.
 | `GET /api/v1/status` | Robot status JSON |
 | `GET /api/v1/map` | Map JSON (rooms, path, zones, image) |
 | `GET /api/v1/map/png` | Rendered floor plan PNG |
-| `GET /api/v1/map/pgm` / `yaml` | ROS2 nav2_map_server pair; scaled grid, 1 pixel is 5 cm (no DXF or SVG export yet) |
+| `GET /api/v1/map/pgm` / `yaml` | ROS2 nav2_map_server pair; scaled grid, 1 pixel is 5 cm |
+| `GET /api/v1/map/dxf` | Floor plan for CAD: millimeters, layers `WALLS` and `FLOOR` |
 | `POST /api/v1/control/{cmd}` | start_clean/stop/pause/go_home/find_robot |
 | `GET /api/v1/diagnostics` | Tool list, system info (CUA smoke testing) |
 | `GET` / `POST /api/v1/connection` | Read or change the connection settings |

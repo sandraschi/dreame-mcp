@@ -13,6 +13,7 @@ agentic workflow that plans multi-step cleaning goals via LLM sampling.
 - `status` — full telemetry: battery, state, cleaned area, cleaning time, charging, fan speed
 - `battery` — battery percentage only
 - `map` — LIDAR map summary: rooms, robot position, movement trail, restricted zones
+- `export_dxf` - save the map as a DXF floor plan for CAD; returns the file path
 - `start_clean`, `stop`, `pause`, `go_home`, `find_robot` — navigation & control
 
 ### `dreame_help(category=...)`
@@ -60,7 +61,7 @@ Gracefully disconnects the client and stops the server.
 - To divide or name rooms, or to keep maps of several floors, use the DreameHome app on the phone.
 - For a good map: open all doors, let the first run finish, do not move the dock, keep the turret clean.
 - The back-and-forth lanes a robot vacuum drives are called boustrophedon ("as the ox turns").
-- There is no CAD export (DXF, SVG, STEP) yet. For a scaled grid, use `/api/v1/map/pgm`: 1 pixel is 5 cm.
+- CAD export: `dreame_tool(operation="export_dxf")` saves a DXF floor plan, or use the "DXF for CAD" button on the LIDAR Map page. Units are millimeters, layers WALLS and FLOOR, accurate to about 5 cm. There is no SVG or STEP export.
 
 ## Background: robot vacuums and their makers (as of December 2026)
 

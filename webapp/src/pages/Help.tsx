@@ -193,6 +193,7 @@ export default function Help() {
                   {[
                     ["status", "Battery, state, area, time"],
                     ["map", "LIDAR map (PNG or raw bytes)"],
+                    ["export_dxf", "Save a floor plan for CAD"],
                     ["start_clean", "Start a clean, or resume a paused one"],
                     ["stop", "Stop cleaning"],
                     ["pause", "Pause cleaning"],

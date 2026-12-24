@@ -36,7 +36,7 @@ Dual transport: stdio when no port env is set; HTTP via `DREAME_MCP_PORT`/
 ## MCP Tools
 | Tool | Description |
 |---|---|
-| `dreame_tool(operation=...)` | status, battery, map, start_clean, stop, pause, go_home, find_robot |
+| `dreame_tool(operation=...)` | status, battery, map, export_dxf, start_clean, stop, pause, go_home, find_robot |
 | `dreame_help(category=...)` | status/map/control/connection/agentic help |
 | `dreame_agentic_workflow(goal=...)` | LLM plans + executes multi-step goals via ctx.sample |
 | `dreame_shutdown()` | Graceful disconnect + server stop |

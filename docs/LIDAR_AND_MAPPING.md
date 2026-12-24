@@ -87,6 +87,7 @@ Example: with `left` = -5000 and `grid_size` = 50, a robot at x = 1000 is in col
 |---|---|
 | See the map, robot, trail and zones | This app |
 | Use the map in ROS2 (PGM and YAML) | This app, see [Map data and fleet robotics](MAP_AND_ROBOTICS.md) |
+| Save the map as a floor plan for CAD (DXF) | This app |
 | Divide, merge and name rooms | DreameHome app |
 | Draw no-go zones, no-mop zones and virtual walls | DreameHome app |
 | Keep maps of several floors | DreameHome app |
@@ -94,20 +95,28 @@ Example: with `left` = -5000 and `grid_size` = 50, a robot at x = 1000 is in col
 
 ## Into a CAD program
 
-There is **no CAD export yet**: no DXF, SVG or STEP, and no MCP tool that returns a map file.
-`dreame_tool(operation='map')` returns a text summary. The files come over REST:
+The app traces the map into a DXF floor plan. Three ways to get it:
 
-| File | Address | Scale |
+- **Webapp:** "DXF for CAD" on the LIDAR Map page.
+- **MCP:** `dreame_tool(operation="export_dxf")` saves the file on the computer that runs the server,
+  in `dreame-maps` in the home folder. `param1` sets another path. An existing file is never replaced.
+- **REST:** `GET /api/v1/map/dxf`
+
+| Layer | Content | Good for |
 |---|---|---|
-| PGM grid | `GET /api/v1/map/pgm` | Exact: 1 pixel is 5 cm |
-| YAML | `GET /api/v1/map/yaml` | Scale and origin for the PGM |
-| PNG picture | `GET /api/v1/map/png` | For looking at, not for measuring |
+| `WALLS` | Centerlines of the walls | Programs that give a line a thickness, such as `qcad-mcp` |
+| `FLOOR` | Closed outlines of the floor, with holes | Solids and areas, such as in FreeCAD |
 
-What works in principle today, by hand (not tested): load the PGM into the CAD program as a
-background picture, set 1 pixel to 5 cm and trace the walls. Some programs need it converted to PNG first.
+Units are millimeters, in the robot's own coordinates. The app makes walls that wobble by one cell
+straight, closes gaps of up to 15 cm in a straight wall and leaves out small marks such as chair legs.
+Doors stay open. The laser sees a closed door as a wall.
 
-What a DXF export would open up: `qcad-mcp` reads DXF floor plans and extrudes them to 3D, and
-`freecad-mcp` turns closed DXF outlines into solids.
+Tested with a real map: `qcad-mcp` (`plan` tool, `extrude`) made 3D walls from it, and FreeCAD read
+the `FLOOR` layer as one solid with the right area. For FreeCAD, hide or delete `WALLS` first: closed
+rings on that layer become extra solids.
+
+There is no SVG or STEP export. For an exact copy of the grid use `GET /api/v1/map/pgm`
+(1 pixel is 5 cm), and `/api/v1/map/yaml` for its scale and origin.
 
 How far to trust it: walls are accurate to about one cell (5 cm) at best. Furniture that reaches the
 laser counts as wall, and there are no door, window or ceiling heights. It is a good base for a
