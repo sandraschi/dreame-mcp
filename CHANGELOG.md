@@ -2,7 +2,29 @@
 
 All notable changes to dreame-mcp are documented here.
 
-## [Unreleased] - 2026-12-23 (reassessment against the live robot)
+## [0.3.0] - 2026-12-24
+
+First release with downloads. It contains everything below up to 0.2.0.
+
+### Added
+- **Windows installer** with dashboard, backend and MCP server. It has its own port, 11326, and
+  runs beside a source checkout.
+- **Claude Desktop bundle** (`.mcpb`) that asks for the DreameHome login.
+- Both packages carry the needed files of Tasshack/dreame-vacuum v2.0.0b22 (MIT), so no clone is
+  needed.
+- `GET /api/v1/request-log`: the last REST requests, paths only.
+
+### Changed
+- An installed copy keeps its login in `%LOCALAPPDATA%\dreame-mcp\.env`. A source checkout still
+  uses the `.env` in the repo. The Settings page shows the path.
+- The Help and MCP Tools pages show the address of the backend they talk to.
+
+### Fixed
+- The bundle manifests used `${PWD}`, which Claude Desktop does not fill in: the server could not
+  start there.
+- The old packing script would have packed the whole repo folder.
+
+## [0.3.0] earlier work - 2026-12-23 (reassessment against the live robot)
 
 ### Fixed
 - **Login errors name the real cause.** A wrong password was reported as "unknown
@@ -63,7 +85,7 @@ All notable changes to dreame-mcp are documented here.
 - Chat was tested with `llama3.2:3b` only.
 - A reconnect after a real outage was not tested.
 
-## [Unreleased] - 2026-09-06 (honest status)
+## [0.3.0] earlier work - 2026-09-06 (honest status)
 
 ### Fixed
 - **Status/health no longer blame missing credentials for an unreachable

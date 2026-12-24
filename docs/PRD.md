@@ -1,6 +1,6 @@
 # dreame-mcp — Product Requirements Document
 
-**Version:** 0.2.0  
+**Version:** 0.3.0  
 **Date:** 2026-03-17  
 **Status:** Active development  
 **Owner:** sandraschi

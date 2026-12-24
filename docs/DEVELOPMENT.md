@@ -29,6 +29,22 @@ protocol layer (tag `v2.0.0b22`); without it the server starts but cannot reach 
 - `just build-native` + `just cua-nsis-test` — Tauri NSIS build + smoke test
 - `just cua-webapp-test` — pre-Tauri browser walk
 
+## Release
+
+The packages carry the Tasshack files, which `scripts/stage_tasshack.py` copies from the clone at
+a fixed commit. Fleet rules: `mcp-central-docs/standards/RELEASE_AND_PUBLISHING.md` (class A).
+
+1. Set the version in `pyproject.toml`, `mcpb/pyproject.toml`, `src/dreame_mcp/__init__.py`,
+   `native/Cargo.toml`, `native/tauri.conf.json`, `manifest.json`, `mcpb/manifest.json` and
+   `glama.json` (a test compares them), and in the file names in README and INSTALL. Commit.
+2. `just build-native`, then `just mcpb-pack`.
+3. `just cua-nsis-test` installs the app, clicks through it and uninstalls it. It uses the mouse.
+4. Copy the files in `dist/` to the names `dreame-mcp-<version>-setup.exe` and
+   `dreame-mcp-<version>.mcpb`, then run `check-release-gate.ps1` with `-Local`.
+5. `gh release create` with both files, `dreame-mcp.mcpb` and `install.ps1`.
+
+`BUILD_LOG.md` records what went wrong and how it was fixed.
+
 ## Tests
 
 Mocked tests run headless (no robot, no cloud): `uv run pytest tests/ -q`.

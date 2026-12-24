@@ -63,51 +63,31 @@ The protocol layer comes from [Tasshack/dreame-vacuum](https://github.com/Tassha
 |---|---|
 | **10894** | Backend: REST, and MCP at `/mcp` (streamable HTTP) |
 | **10895** | Dashboard (Vite dev server) |
+| **11326** | Backend of the installed Windows app, so that it runs beside a source checkout |
 
 ## Quick Start
 
-There is no packaged release yet, so you run it from source. The [Installation Guide](INSTALL.md) has the details and a setup without `just`.
+You need Windows and a DreameHome account with the robot in it.
 
-### Prerequisites
+1. Download `dreame-mcp-0.3.0-setup.exe` from the [Releases page](https://github.com/sandraschi/dreame-mcp/releases/latest) and run it. The installer is not signed, so Windows SmartScreen warns you: click **More info > Run anyway**.
+2. Start **Dreame MCP**, open **Settings** and enter the login of the DreameHome phone app under *Robot connection*.
 
-You need Git, [uv](https://docs.astral.sh/uv/), Node.js, [just](https://github.com/casey/just) and a DreameHome account with the robot in it.
+> [!WARNING]
+> Dreame locks the account after 5 wrong passwords. Use exactly the password of the phone app.
 
-1. Clone **this** repo and install its dependencies:
-   ```powershell
-   git clone https://github.com/sandraschi/dreame-mcp.git
-   Set-Location dreame-mcp
-   just bootstrap
-   ```
+The app brings everything along: dashboard, backend, MCP server and the robot protocol. It serves MCP at `http://127.0.0.1:11326/mcp` while it runs.
 
-2. Clone the Tasshack dreame-vacuum reference repo (protocol + map layer). Use the tag `v2.0.0b22`: newer releases (checked with v2.0.5) do not load here.
-   ```powershell
-   git clone --branch v2.0.0b22 https://github.com/Tasshack/dreame-vacuum D:\Dev\repos\external\tasshack_dreame_vacuum_ref
-   ```
-   This is the default path. If you use another one, set `DREAME_REF_PATH` accordingly.
+**Only Claude Desktop, without the dashboard?** Run this in PowerShell, restart Claude Desktop, then enter the DreameHome login under *Settings > Extensions > dreame-mcp*:
 
-### Setup
+```powershell
+irm https://github.com/sandraschi/dreame-mcp/releases/latest/download/install.ps1 | iex
+```
 
-1. **Configure credentials**: Copy `.env.example` to `.env` and fill in your details.
-   ```ini
-   DREAME_USER=your@email.com
-   DREAME_PASSWORD=yourpassword
-   DREAME_COUNTRY=eu
-   ```
-
-   > [!WARNING]
-   > Dreame locks the account after 5 wrong passwords. Use exactly the password of the phone app.
-
-2. **Start the system** (backend and webapp together):
-   ```powershell
-   just serve
-   ```
-   Without `just`, run `.\webapp\start.ps1`. The dashboard is at `http://localhost:10895`.
-
-`just` alone lists all recipes; `just test` runs the mocked test suite.
+**From source**: see the [Installation Guide](INSTALL.md#from-source).
 
 ## MCP client config
 
-With the backend running, add this to your MCP client:
+With the backend running, add this to your MCP client (port `11326` for the installed Windows app):
 
 ```json
 {
@@ -236,7 +216,7 @@ Typical causes: **DreameHome-only firmware** (no or limited LAN miio), **wrong I
 - **Webapp (UI)**: [Biome](https://biomejs.dev/) for linting and formatting.
 - **Protocol Compliance**: `stdout/stderr` isolation, so log output cannot corrupt the JSON-RPC stream.
 - **Automation**: [Justfile](./justfile) recipes for all fleet operations (`just lint`, `just fix`, `just serve`).
-- **Security**: audit recipes for `bandit` (`just check-sec`) and `safety` (`just audit-deps`). Install both tools yourself; `uv sync` does not include them.
+- **Security**: audit recipes for `bandit` (`just check-sec`) and `safety` (`just audit-deps`). Install both tools yourself; the dev dependencies do not include them.
 
 ## License
 

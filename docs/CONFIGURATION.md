@@ -15,10 +15,14 @@
 | `DREAME_IP` / `DREAME_TOKEN` | no | Local miio (null-token trick when token blank; current D20 Pro Plus firmware does not answer on the LAN) |
 | `OLLAMA_BASE_URL` | no | LLM chat backend (default `http://127.0.0.1:11434`) |
 
-Copy `.env.example` to `.env` and fill in your details. The `.env` file lives at
-the repo root only — one source of truth (no fallback chains).
+Copy `.env.example` to `.env` and fill in your details. In a source checkout the
+`.env` file lives at the repo root. The installed Windows app and the Claude Desktop
+bundle use `%LOCALAPPDATA%\dreame-mcp\.env`. The Settings page shows the path in use.
 
 ### The Tasshack reference clone
+
+The installed app and the bundle carry these files (tag `v2.0.0b22`, MIT license). Only a
+source checkout needs the clone.
 
 The protocol layer is bootstrapped from an external clone of
 `Tasshack/dreame-vacuum`. **Use the v2 fork, not the upstream v1 repo** —
@@ -49,6 +53,7 @@ automatically when the local path fails.
 
 - Backend (REST + MCP): **10894**
 - Webapp (Vite dev): **10895**
+- Backend of the installed Windows app: **11326**
 
 ## Runtime state
 
