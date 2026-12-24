@@ -29,3 +29,15 @@ web_sota/
 webapp/
 scripts/
 reports/
+
+# Editor / tooling backups
+*.bak-*
+*.orig
+*.rej
+
+# Pack build tooling itself, not runtime code
+pack.ps1
+verify_pack.py
+
+# Unwritten templates, nothing a user can use
+assets/prompts/
