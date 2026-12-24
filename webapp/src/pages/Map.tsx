@@ -1,6 +1,12 @@
-import { AlertCircle, Clock, RefreshCw, ScanLine } from "lucide-react";
+import {
+  AlertCircle,
+  Clock,
+  Download,
+  RefreshCw,
+  ScanLine,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { api, type DreameMapResponse } from "../lib/api";
+import { API_BASE, api, type DreameMapResponse } from "../lib/api";
 
 export default function MapPage() {
   const [mapData, setMapData] = useState<DreameMapResponse | null>(null);
@@ -59,16 +65,30 @@ export default function MapPage() {
             </p>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={fetchMap}
-          disabled={loading}
-          data-testid="map-refresh"
-          className="flex items-center gap-2 px-4 py-2 rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-slate-200 hover:bg-white/10 text-sm disabled:opacity-50"
-        >
-          <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          {mapData && (
+            <a
+              href={`${API_BASE}/api/v1/map/dxf`}
+              download="dreame_map.dxf"
+              title="Floor plan in millimeters, for CAD programs"
+              data-testid="map-dxf"
+              className="flex items-center gap-2 px-4 py-2 rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-slate-200 hover:bg-white/10 text-sm"
+            >
+              <Download size={14} />
+              DXF for CAD
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={fetchMap}
+            disabled={loading}
+            data-testid="map-refresh"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl border border-white/10 bg-white/5 text-slate-400 hover:text-slate-200 hover:bg-white/10 text-sm disabled:opacity-50"
+          >
+            <RefreshCw size={14} className={loading ? "animate-spin" : ""} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {loading && !mapData && !error && (

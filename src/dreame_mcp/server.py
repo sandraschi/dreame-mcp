@@ -295,6 +295,7 @@ _HELP_CATEGORIES = {
     "The laser on top measures distances all around; the robot builds a grid of 5 cm cells from them. "
     "Positions are in millimeters, x to the right and y up. A moving robot is asked for a new map, "
     "a robot at rest returns its last one. The picture is on the LIDAR Map page or at /api/v1/map/png. "
+    "dreame_tool(operation='export_dxf') saves a floor plan for CAD programs (DXF, also at /api/v1/map/dxf). "
     "Rooms and no-go zones are edited in the DreameHome app, not here.",
     "control": "start_clean, stop, pause, go_home, find_robot. Sent through the Dreame cloud, "
     "or directly when the robot answers on the home network.",
@@ -770,6 +771,22 @@ async def api_map_pgm():
         headers={
             "Content-Disposition": "attachment; filename=dreame_map.pgm",
         },
+    )
+
+
+@app.get("/api/v1/map/dxf")
+async def api_map_dxf():
+    """Floor plan for CAD programs: DXF in millimeters, layers WALLS and FLOOR."""
+    from fastapi.responses import Response
+
+    from .map_dxf import plan_to_dxf, trace_plan
+
+    grid = await _fetch_grid()
+    dxf = await asyncio.to_thread(lambda: plan_to_dxf(trace_plan(grid)))
+    return Response(
+        content=dxf,
+        media_type="application/dxf",
+        headers={"Content-Disposition": "attachment; filename=dreame_map.dxf"},
     )
 
 

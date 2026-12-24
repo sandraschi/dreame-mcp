@@ -21,7 +21,8 @@ logger = logging.getLogger("dreame-mcp.agentic")
 async def robot(operation: _DreameOperation) -> str:
     """Read from or command the robot vacuum.
 
-    status, battery and map only read. start_clean, stop, pause, go_home
+    status, battery and map only read. export_dxf saves the map as a floor plan
+    file for CAD. start_clean, stop, pause, go_home
     (return to the dock) and find_robot (play a sound) make it act.
     """
     return await dreame_tool(operation=operation)

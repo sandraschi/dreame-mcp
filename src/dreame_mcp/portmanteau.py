@@ -5,8 +5,10 @@ Talks to DreameHome cloud via DreameHomeClient (no local token needed).
 
 from __future__ import annotations
 
+import asyncio
 import logging
 from datetime import datetime
+from pathlib import Path
 from typing import Annotated, Literal
 
 from fastmcp import Context
@@ -20,6 +22,7 @@ _DreameOperation = Literal[
     "status",
     "battery",
     "map",
+    "export_dxf",
     "start_clean",
     "stop",
     "pause",
@@ -33,13 +36,15 @@ async def dreame_tool(
     operation: Annotated[
         _DreameOperation,
         Field(
-            description="Operation to perform: status/battery/map telemetry or "
+            description="Operation to perform: status/battery/map telemetry, export_dxf (floor plan file for CAD) or "
             "start_clean/stop/pause/go_home/find_robot control commands."
         ),
     ] = "status",
     param1: Annotated[
         str | float | None,
-        Field(description="Optional operation parameter (unused by current operations)."),
+        Field(
+            description="export_dxf: where to save, a new path ending in .dxf (default: dreame-maps in the home folder)."
+        ),
     ] = None,
     param2: Annotated[
         str | float | None,
@@ -52,7 +57,7 @@ async def dreame_tool(
 ) -> str:
     """Unified control tool for Dreame robot vacuum (DreameHome cloud).
 
-    [RATIONALE] Consolidates telemetry (status, battery, map) and control
+    [RATIONALE] Consolidates telemetry (status, battery, map), the CAD export and control
     (start_clean, stop, pause, go_home, find_robot) into one portmanteau so
     the agent surface stays compact and operations stay grouped by domain.
 
@@ -60,10 +65,13 @@ async def dreame_tool(
     Markdown summary for LLM context. Telemetry ops return section headers
     (## Dreame Robot Status / ## LIDAR Map Summary); control ops return
     "### Command executed" or "### Control failed" with the error text.
+    export_dxf saves a DXF floor plan (millimeters, layers WALLS and FLOOR) on the
+    computer that runs this server and returns its path.
 
     ## Examples
     dreame_tool(operation="status")
     dreame_tool(operation="map")
+    dreame_tool(operation="export_dxf")
     dreame_tool(operation="start_clean")
     """
     correlation_id = "direct"
@@ -89,6 +97,9 @@ async def dreame_tool(
             data = await fetch_map_data(client)
             return _format_map_md(data)
 
+        if op == "export_dxf":
+            return await _export_dxf(client, str(param1) if param1 else None)
+
         if op in ("start_clean", "stop", "pause", "go_home", "find_robot"):
             data = await execute_control_data(client, op)
             return _format_control_md(data, op)
@@ -98,6 +109,7 @@ async def dreame_tool(
             "**Valid operations:**\n"
             "- `status`: Full telemetry\n"
             "- `map`: LIDAR map retrieval\n"
+            "- `export_dxf`: Save the map as a DXF floor plan\n"
             "- `start_clean`, `stop`, `pause`, `go_home`, `find_robot`: Navigation & Control\n"
             "- `battery`: Quick battery check"
         )
@@ -174,6 +186,48 @@ async def fetch_map_data(client, include_grid: bool = False) -> dict:
     if client is None:
         return {"success": False, "error": _no_client_error()}
     return await client.get_map(include_grid=True) if include_grid else await client.get_map()
+
+
+async def _export_dxf(client, target: str | None) -> str:
+    """Save the floor plan as a new DXF file and say where it is."""
+    from .map_dxf import plan_to_dxf, trace_plan
+
+    if target:
+        path = Path(target).expanduser().absolute()
+        if path.suffix.lower() != ".dxf":
+            return "### [ERROR]\n\nThe path must end in .dxf"
+        if not path.parent.is_dir():
+            return f"### [ERROR]\n\nThe folder {path.parent} does not exist"
+    else:
+        path = Path.home() / "dreame-maps" / f"dreame_map_{datetime.now():%Y%m%d_%H%M%S}.dxf"
+
+    data = await fetch_map_data(client, include_grid=True)
+    if not data.get("success"):
+        return f"### [ERROR]\n\n{data.get('error', 'Map unavailable')}"
+    if not data.get("grid"):
+        return f"### [ERROR]\n\nMap could not be decoded: {data.get('render_error')}"
+    plan = await asyncio.to_thread(trace_plan, data["grid"])
+    dxf = await asyncio.to_thread(plan_to_dxf, plan)
+    if not target:
+        path.parent.mkdir(exist_ok=True)
+    try:
+        with path.open("xb") as f:
+            f.write(dxf)
+    except FileExistsError:
+        return f"### [ERROR]\n\n{path} already exists. Choose another name."
+
+    return "\n".join(
+        [
+            "## Floor plan saved",
+            f"- **File:** `{path}`",
+            "- **Units:** millimeters",
+            f"- **WALLS layer:** {len(plan['walls'])} lines (centers of the walls)",
+            f"- **FLOOR layer:** {len(plan['floor'])} closed outlines",
+            f"- **Floor the robot saw:** {plan['floor_m2']} m2",
+            f"- **Left out:** {plan['small_marks_left_out']} small marks such as chair legs",
+            "- **Accuracy:** about 5 cm at best. Tall furniture counts as wall.",
+        ]
+    )
 
 
 async def execute_control_data(client, cmd: str) -> dict:

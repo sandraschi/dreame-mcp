@@ -34,6 +34,11 @@ All notable changes to dreame-mcp are documented here.
 - **Claude Desktop manifests** start the server with `--mode stdio`; before, they started
   the web server, which an MCP client cannot talk to over stdio.
 
+### Added
+- **Floor plan for CAD.** `dreame_tool(operation="export_dxf")`, `GET /api/v1/map/dxf` and a
+  button on the LIDAR Map page give a DXF in millimeters: wall centerlines on `WALLS`, closed
+  floor outlines on `FLOOR`, walls straightened. New dependency: `ezdxf`.
+
 ### Removed
 - The unused Mission Control page with invented battery and brush values, and the map
   overlay that was drawn in the wrong place over an already annotated picture.
@@ -43,7 +48,7 @@ All notable changes to dreame-mcp are documented here.
   the main makers and which brands are rebadged.
 - New: `docs/LIDAR_AND_MAPPING.md`, a "Lidar & mapping" tab on the Help page, and the same facts
   in the skill and in `dreame_help(category="map")`.
-  It also names the lane pattern (boustrophedon) and says what CAD programs can use today.
+  It also names the lane pattern (boustrophedon).
 - README reordered: features with status, quick start, then details in fold-out sections.
 - Removed claims about a stub mode, recipes that do not exist (`just web`, `just kill-all`)
   and an `MCP_TRANSPORT` setting. The stdio start command is `python -m dreame_mcp --mode stdio`.
@@ -79,13 +84,13 @@ All notable changes to dreame-mcp are documented here.
 - **Connection editable in Settings**: new `GET`/`POST /api/v1/connection`
   (IP, DreameHome user/password/country; password never returned, empty =
   keep) with live reconnect and atomic `.env` persist. Settings page has a
-  Robot-connection   card (status + form + attempt-limit warning) — no more
+  Robot-connection   card (status + form + attempt-limit warning) - no more
   `.env` hand-editing after a Wi-Fi re-pair.
 - **Test-before-save**: `POST /api/v1/connection/test` dry-runs the form
   values (or stored `.env`) against the robot/cloud without persisting
-  anything or touching live state. Settings has a matching Test button —
+  anything or touching live state. Settings has a matching Test button -
   wrong values fail loudly before they can become the saved config. (A test
-  with a wrong cloud password still costs one login attempt — warned in UI.)
+  with a wrong cloud password still costs one login attempt - warned in UI.)
 
 ### Gates
 ruff 0 · pytest 17 passed/4 skipped · biome clean · tsc 0

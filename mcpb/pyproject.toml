@@ -23,6 +23,7 @@ dependencies = [
     "python-miio>=0.5.12",
     "zeroconf>=0.32,<0.140",  # python-miio needs ServiceListener (removed in 0.140+)
     "prefab-ui>=0.14.0",
+    "ezdxf>=1.4",
 ]
 
 [build-system]
