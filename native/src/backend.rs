@@ -13,7 +13,10 @@ pub struct BackendProcess(pub Mutex<Option<Child>>);
 
 // -- PER-REPO: Customize these constants --
 const BACKEND_NAME: &str = "dreame-mcp-backend.exe";
-const BACKEND_PORT: u16 = 10894;
+// The installed app has its own port (claimed as dreame-mcp-native), never 10894: free_port kills
+// whatever holds it, and a source checkout must keep running beside the app. Keep in sync with
+// tauri.conf.json (CSP), build.ps1 and scripts/cua-nsis-config.json.
+const BACKEND_PORT: u16 = 11326;
 const BACKEND_TAG: &str = "dreame-mcp-backend-x86_64-pc-windows-msvc.exe";
 const ENV_PORT: &str = "DREAME_MCP_PORT";
 const ENV_HOST: &str = "DREAME_MCP_HOST";
@@ -119,7 +122,7 @@ fn free_port(port: u16) -> bool {
 
         let port_kill = format!(
             "Get-NetTCPConnection -LocalPort {port} -ErrorAction SilentlyContinue \
-             | ForEach-Object {{ taskkill /F /PID `$_.OwningProcess /T 2>$null }}"
+             | ForEach-Object {{ taskkill /F /PID $_.OwningProcess /T 2>$null }}"
         );
         let _ = Command::new("powershell.exe")
             .args(["-NoProfile", "-Command", &port_kill])
@@ -186,7 +189,7 @@ pub fn spawn_backend(app: AppHandle, state: &BackendProcess) -> Result<String, S
 
     log_line(
         &app,
-        &format!("spawning {} (cwd {}) on port 10894",
+        &format!("spawning {} (cwd {}) on port {BACKEND_PORT}",
             backend_path.display(), workdir.display()),
     );
 
@@ -245,12 +248,12 @@ pub fn spawn_backend(app: AppHandle, state: &BackendProcess) -> Result<String, S
         }
         log_line(
             &app_health,
-            &format!("Backend health check FAILED — not listening on port {BACKEND_PORT} after 30 attempts"),
+            &format!("Backend health check FAILED - not listening on port {BACKEND_PORT} after 30 attempts"),
         );
         let _ = app_health.emit("backend-status", "error: backend not reachable");
     });
 
-    Ok(format!("Backend starting on port 10894"))
+    Ok(format!("Backend starting on port {BACKEND_PORT}"))
 }
 
 fn watch_backend_stream<R: std::io::Read + Send + 'static>(stream: R, app: AppHandle) {

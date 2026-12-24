@@ -8,6 +8,12 @@ New-Item -ItemType Directory -Force -Path $ResourceDir, $DevDir | Out-Null
 
 Write-Host "=== ${RepoName} Tauri Release Build ===" -ForegroundColor Cyan
 
+# Refreshes the package metadata too: the backend reports the version it finds there.
+Push-Location $Root
+uv sync --frozen
+if ($LASTEXITCODE -ne 0) { throw "uv sync failed" }
+Pop-Location
+
 # Step 1: TypeScript lint gate + frontend build
 $frontendDirs = @("web_sota", "webapp/frontend", "webapp")
 foreach ($dir in $frontendDirs) {
@@ -26,6 +32,8 @@ foreach ($dir in $frontendDirs) {
             throw "TypeScript compilation failed - fix all errors before building NSIS installer"
         }
 
+        # The installed app has its own backend port: same value as backend.rs BACKEND_PORT.
+        $env:VITE_DREAME_API_BASE = "http://127.0.0.1:11326"
         npm run build
         if ($LASTEXITCODE -ne 0) { throw "Frontend build failed" }
         Pop-Location
@@ -58,13 +66,9 @@ if (Test-Path $specFile) {
     # silently fails and the frozen exe crashes with PackageNotFoundError at
     # import time. See TAURI_PRODUCTION_PITFALLS.md sec 13 #12-13.
     $pyiExe = "$Root\.venv\Scripts\pyinstaller.exe"
-    if (-not (Test-Path $pyiExe)) {
-        Write-Host "  pyinstaller missing from project venv - adding as dev dependency" -ForegroundColor Yellow
-        Push-Location $Root
-        uv add --dev pyinstaller pefile altgraph
-        uv sync
-        Pop-Location
-    }
+    if (-not (Test-Path $pyiExe)) { throw "pyinstaller missing from project venv - run: uv sync" }
+    & "$Root\.venv\Scripts\python.exe" "$Root\scripts\stage_tasshack.py"
+    if ($LASTEXITCODE -ne 0) { throw "Staging the Tasshack files failed" }
     Remove-Item "$Root\dist\${RepoName}-backend.exe" -Force -ErrorAction SilentlyContinue
     & $pyiExe "$specFile" --clean --noconfirm
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed with exit code $LASTEXITCODE" }
@@ -77,6 +81,38 @@ if (Test-Path $specFile) {
 Write-Host "-> [3/4] Embedding backend..." -ForegroundColor Yellow
 $src = "$Root\dist\${RepoName}-backend.exe"
 if (-not (Test-Path $src)) { throw "Backend exe not found at $src - PyInstaller step failed" }
+# tauri.conf.json bundles .env.example only. The real .env holds the Dreame login and must never ship.
+Remove-Item "$ResourceDir\.env" -Force -ErrorAction SilentlyContinue
+Copy-Item "$Root\.env.example" "$ResourceDir\.env.example" -Force
+
+# Smoke test of the frozen backend, with an empty settings folder so that it never logs in to Dreame.
+Write-Host "  Smoke-testing the frozen backend..." -ForegroundColor Yellow
+$smokeDir = Join-Path ([IO.Path]::GetTempPath()) ("dreame-smoke-" + [guid]::NewGuid().ToString("N").Substring(0, 8))
+New-Item -ItemType Directory -Path $smokeDir | Out-Null
+$saved = @{}
+foreach ($k in "LOCALAPPDATA", "DREAME_MCP_PORT", "DREAME_USER", "DREAME_PASSWORD", "DREAME_IP") { $saved[$k] = [Environment]::GetEnvironmentVariable($k) }
+$proc = $null
+try {
+    $env:LOCALAPPDATA = $smokeDir; $env:DREAME_USER = ""; $env:DREAME_PASSWORD = ""; $env:DREAME_IP = ""
+    & "$Root\.venv\Scripts\python.exe" "$Root\scripts\smoke_stdio.py" $src --stdio
+    if ($LASTEXITCODE -ne 0) { throw "Frozen backend: MCP handshake over stdio failed" }
+    $env:DREAME_MCP_PORT = "11999"
+    $proc = Start-Process -FilePath $src -WorkingDirectory $smokeDir -WindowStyle Hidden -PassThru -RedirectStandardError "$smokeDir\err.log"
+    $health = $null
+    for ($i = 0; $i -lt 30 -and -not $health; $i++) {
+        Start-Sleep -Seconds 2
+        if ($proc.HasExited) { throw "Frozen backend exited ($($proc.ExitCode)):`n$(Get-Content "$smokeDir\err.log" -Raw)" }
+        try { $health = Invoke-RestMethod "http://127.0.0.1:11999/api/v1/health" -TimeoutSec 5 } catch { }
+    }
+    if (-not $health) { throw "Frozen backend did not answer within 60 s:`n$(Get-Content "$smokeDir\err.log" -Raw)" }
+    Invoke-RestMethod "http://127.0.0.1:11999/api/v1/diagnostics" -TimeoutSec 10 | Out-Null
+    Write-Host "  Frozen backend answers over HTTP and stdio" -ForegroundColor Green
+} finally {
+    if ($proc -and -not $proc.HasExited) { taskkill /F /PID $proc.Id /T 2>$null | Out-Null }
+    foreach ($k in $saved.Keys) { [Environment]::SetEnvironmentVariable($k, $saved[$k]) }
+    Start-Sleep -Seconds 1
+    Remove-Item $smokeDir -Recurse -Force -ErrorAction SilentlyContinue
+}
 Copy-Item $src "$ResourceDir\${RepoName}-backend.exe" -Force
 Copy-Item $src "$DevDir\${RepoName}-backend-$Triple.exe" -Force
 Write-Host "  Backend exe: $((Get-Item $src).Length / 1MB) MB"

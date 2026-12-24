@@ -1,29 +1,20 @@
-"""PyInstaller entry point - dual transport.
+"""Entry point of the packaged backend (PyInstaller).
 
-MCP_PORT / PORT / DREAME_MCP_PORT set  -> HTTP (uvicorn on 127.0.0.1:{port})
-otherwise                               -> stdio (Claude Desktop etc.)
+* default: web server with REST and MCP at /mcp. The Windows app starts it like this.
+* ``--stdio`` or ``MCP_TRANSPORT=stdio``: MCP over stdio, for an MCP client that starts
+  the installed backend itself. Logs go to stderr; stdout carries JSON-RPC only.
 """
 
+import _datetime  # noqa: F401  (PyInstaller misses these two when they are imported late)
+import _strptime  # noqa: F401
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mcp.types  # noqa: F401  (must load before fastmcp in a frozen build)
 
-import uvicorn
+from dreame_mcp.server import main
 
-from dreame_mcp.server import app
-
-port = (
-    os.environ.get("MCP_PORT")
-    or os.environ.get("PORT")
-    or os.environ.get("DREAME_MCP_PORT")
-)
-if port:
-    host = os.environ.get("MCP_HOST", "127.0.0.1")
-    config = uvicorn.Config(app, host=host, port=int(port), log_level="info")
-    uvicorn.Server(config).run()
-else:
-    # fastmcp.cli.run_stdio does not exist (FastMCP 3.x); the server object runs stdio itself.
-    from dreame_mcp.server import mcp
-
-    mcp.run(transport="stdio")
+if __name__ == "__main__":
+    stdio = "--stdio" in sys.argv[1:] or os.environ.get("MCP_TRANSPORT", "").lower() == "stdio"
+    sys.argv = [sys.argv[0], "--mode", "stdio" if stdio else "http"]
+    main()
