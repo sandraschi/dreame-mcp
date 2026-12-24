@@ -29,6 +29,7 @@ from fastmcp.server.server import ToolResult  # type: ignore[attr-defined]
 from .activity_log import ActivityLog, create_log_router, install_log_handler
 from .agentic import dreame_agentic_workflow
 from .client import DreameHomeClient, client_from_env
+from .paths import env_file
 from .portmanteau import (
     _format_status_md,
     dreame_tool,
@@ -37,6 +38,7 @@ from .portmanteau import (
     fetch_status_data,
     offline_reasons,
 )
+from .request_log import install_request_log
 from .state import _state
 
 if TYPE_CHECKING:
@@ -74,11 +76,6 @@ def _connection_snapshot(client) -> dict:
     }
 
 
-def _repo_env_path() -> Path:
-    """Repo-root .env — same file client_from_env() falls back to."""
-    return Path(__file__).resolve().parent.parent.parent / ".env"
-
-
 def _read_env_file(path: Path) -> list[str]:
     try:
         return path.read_text(encoding="utf-8").splitlines(keepends=True)
@@ -87,12 +84,13 @@ def _read_env_file(path: Path) -> list[str]:
 
 
 def update_dotenv(values: dict[str, str], path: Path | None = None) -> Path:
-    """Merge keys into the repo-root .env (atomic write, .bak backup).
+    """Merge keys into the .env (atomic write, .bak backup).
 
     Only keys present in `values` are touched; comments, blank lines and all
     other entries are preserved. Missing keys are appended.
     """
-    target = path or _repo_env_path()
+    target = path or env_file()
+    target.parent.mkdir(parents=True, exist_ok=True)
     lines = _read_env_file(target)
     if target.is_file():
         backup = target.with_name(f"{target.name}.{datetime.now():%Y%m%d_%H%M%S}.bak")
@@ -266,6 +264,7 @@ mcp_log = ActivityLog()
 install_log_handler(mcp_log)
 mcp_log.add("INFO", "Dreame MCP activity log ready", kind="server", meta={"service": "dreame-mcp"})
 app.include_router(create_log_router(mcp_log), prefix="/api")
+install_request_log(app)
 
 
 @app.exception_handler(Exception)
@@ -452,7 +451,7 @@ This server uses the DreameHome cloud API - no local token required.
    DREAME_PASSWORD=yourpassword
    DREAME_COUNTRY=eu
 
-   DREAME_REF_PATH=D:/Dev/repos/external/tasshack_dreame_vacuum_ref
+   DREAME_REF_PATH=D:/Dev/repos/external/tasshack_dreame_vacuum_ref   (source checkout only)
 
 2. Start server: uv run python -m dreame_mcp --mode dual --port 10894
 3. Open dashboard: http://localhost:10895
@@ -517,6 +516,7 @@ async def health():
         "control": control,
         "cloud_error": getattr(client, "cloud_error", None) if client else conn.get("cloud_error"),
         "startup_error": _state.get("startup_error"),
+        "settings_file": str(env_file()),
         "timestamp": datetime.now().isoformat(),
     }
 
@@ -590,6 +590,7 @@ def _connection_info() -> dict:
         "country": os.environ.get("DREAME_COUNTRY", "eu") or "eu",
         "cloud_error": getattr(client, "cloud_error", None) if client else conn.get("cloud_error"),
         "startup_error": _state.get("startup_error"),
+        "settings_file": str(env_file()),
     }
 
 
@@ -601,7 +602,7 @@ async def api_connection_get():
 def _file_env() -> dict[str, str]:
     """Current .env values (file truth — process env may be narrower)."""
     values: dict[str, str] = {}
-    for line in _read_env_file(_repo_env_path()):
+    for line in _read_env_file(env_file()):
         stripped = line.strip()
         if stripped and not stripped.startswith("#") and "=" in stripped:
             key, _, value = stripped.partition("=")
@@ -972,7 +973,9 @@ def main():
 
     p = argparse.ArgumentParser(description="Dreame D20 Pro Plus MCP Server")
     p.add_argument("--mode", default="dual", choices=("stdio", "http", "dual"))
-    p.add_argument("--port", type=int, default=int(os.environ.get("DREAME_MCP_PORT", "10894")))
+    p.add_argument(
+        "--port", type=int, default=int(os.environ.get("DREAME_MCP_PORT") or os.environ.get("MCP_PORT") or "10894")
+    )
     args = p.parse_args()
 
     if args.mode == "stdio":

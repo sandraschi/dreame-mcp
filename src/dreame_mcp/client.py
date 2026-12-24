@@ -40,6 +40,7 @@ from typing import Any
 from dotenv import load_dotenv
 
 from .map_export import pixels_to_occupancy
+from .paths import BUNDLED_REFS, env_file
 from .telemetry import MOVING_STATES, decode_status
 
 logger = logging.getLogger("dreame-mcp.client")
@@ -61,13 +62,15 @@ MAP_REFRESH_WAIT = 5  # a moving robot uploads a requested map within about 3 s
 # external/tasshack_dreame_vacuum_ref (v2.0.0b22, has the DreameHome-native
 # cloud class); upstream v1.x clones (dreame-vacuum) renamed that class and
 # only ship the legacy Xiaomi auth flow, which rejects DreameHome accounts.
+# An installed copy uses the files it brings along, whatever else is on the PC.
 _REF_CANDIDATES = [
+    *BUNDLED_REFS,
     Path("D:/Dev/repos/external/tasshack_dreame_vacuum_ref"),
     Path("D:/Dev/repos/external/dreame-vacuum"),
     Path("D:/Dev/repos/tasshack_dreame_vacuum_ref"),
     Path(__file__).resolve().parent.parent.parent / "tasshack_dreame_vacuum_ref",
 ]
-_REF_DEFAULT = _REF_CANDIDATES[0]
+_REF_DEFAULT = Path("D:/Dev/repos/external/tasshack_dreame_vacuum_ref")
 _DREAME_PKG = "custom_components.dreame_vacuum.dreame"
 
 _protocol_cls = None  # DreameVacuumProtocol (Local + Cloud)
@@ -409,7 +412,7 @@ class DreameHomeClient:
         self._token = token if token else "0" * 32
         self._did = did
         self._auth_key = auth_key
-        self._ref_path = ref_path or _REF_DEFAULT
+        self._ref_path = ref_path
         self._protocol = None
         self._cloud = None
         self._dreame_cloud = None
@@ -1210,18 +1213,18 @@ def _point_to_dict(point) -> dict | None:
 def client_from_env(reload: bool = False) -> DreameHomeClient | None:
     """Build a DreameHomeClient from environment variables supporting Hybrid Mode.
 
-    `reload` re-reads the repo's .env over the current values, so an edit made
+    `reload` re-reads the .env over the current values, so an edit made
     by hand counts without a restart.
     """
     if reload:
-        load_dotenv(Path(__file__).resolve().parent.parent.parent / ".env", override=True)
+        load_dotenv(env_file(), override=True)
     load_dotenv()
     if not os.environ.get("DREAME_USER") and not os.environ.get("DREAME_IP"):
         # Fleet starters may launch uvicorn with a CWD outside the repo root,
         # which previously left the server in stub mode with no credentials.
-        _repo_env = Path(__file__).resolve().parent.parent.parent / ".env"
-        if _repo_env.is_file():
-            load_dotenv(_repo_env)
+        _settings = env_file()
+        if _settings.is_file():
+            load_dotenv(_settings)
     user = os.environ.get("DREAME_USER", "").strip()
     pwd = os.environ.get("DREAME_PASSWORD", "").strip()
     ip = os.environ.get("DREAME_IP", "").strip()
@@ -1236,7 +1239,7 @@ def client_from_env(reload: bool = False) -> DreameHomeClient | None:
         return None
 
     ref_raw = os.environ.get("DREAME_REF_PATH", "").strip()
-    ref_path = Path(ref_raw) if ref_raw else _REF_DEFAULT
+    ref_path = Path(ref_raw) if ref_raw else None
 
     return DreameHomeClient(
         username=user or None,

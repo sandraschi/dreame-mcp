@@ -55,3 +55,9 @@ _dashboard/
 # editor and agent backup files
 *.bak-*
 *.bak_*
+
+# Tasshack files copied in for packaging (scripts/stage_tasshack.py)
+mcpb/tasshack_ref/
+native/resources/
+native/binaries/
+cua-reports/
